@@ -851,7 +851,7 @@ function aiPeace(ev){const keep=[];for(const p of S.aiw){const [x,y]=p;const his
 function puppetTakes(ev){let aiN=0,ann=[];
  for(let p=0;p<NN;p++){const m=S.master[p];if(m<0)continue;const k=subjOf(p);if(k!=='puppet'&&k!=='vassal')continue;if(k==='vassal'&&m===S.me&&S.keep.has(p))continue;
   const ts=tOf(p).filter(i=>S.owner[i]===p).concat(S.owner.map((o,i)=>o===p&&T[i].c!==p?i:-1).filter(i=>i>=0));if(!ts.length)continue;
-  if(ts.length<2){if(rnd()<.25){const t=ts[0];S.owner[t]=m;S.units[t]=[];S.flips[t]++;S.master[p]=-1;S.subj[p]=null;
+  if(ts.length<2){if(p===S.me||rnd()<.25){const t=ts[0];S.owner[t]=m;S.units[t]=[];S.flips[t]++;S.master[p]=-1;S.subj[p]=null;
     if(p===S.me){S.annexedBy=m;ev.push(`👑 ${nm(m)} annexed you! Your last land is gone.`)}else if(m===S.me)ev.push(`👑 Your ${k} ${nm(p)} joined your country.`);else ann.push(`${nm(m)} annexed ${nm(p)}`)}
    continue}
   const capP=ts.includes(NAT[p].cap)?NAT[p].cap:ts[0];const opts=ts.filter(i=>i!==capP);
