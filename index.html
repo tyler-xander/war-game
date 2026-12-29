@@ -52,6 +52,8 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
 #map path.c{stroke:#06111c;stroke-width:.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 #map path.c.me{stroke:#06303a}
 #sheet .cty{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 30px 2px 0;color:var(--ink)}
+#waitbar{display:none;align-items:center;gap:10px;padding:14px 12px max(14px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);font-size:15px}
+#game.wait #waitbar{display:flex}#game.wait #tray,#game.wait #bar,#game.wait #sheet,#game.wait #planBtn,#game.wait #mayor{display:none!important}
 #mayor{display:none;background:var(--panel);border-top:1px solid var(--line);padding:8px 12px}
 #game.mayor #mayor{display:block}#game.mayor #tray,#game.mayor #shopBtn,#game.mayor #warBtn,#game.mayor #focusBtn,#game.mayor .stat,#game.mayor #planBtn{display:none}
 #mayor .mt{display:flex;gap:10px;align-items:center;margin-bottom:6px}#mayor .mt small{color:var(--dim)}
@@ -159,6 +161,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
     <input id="goal" type="range" min="10" max="100" step="5" value="50">
   </div>
   <button class="go" id="deploy" style="min-height:54px;font-size:18px">Deploy to command</button>
+  <button id="onlineBtn" style="min-height:48px;font-size:16px">🌐 Play online with friends</button>
   <p class="mock">WWI, WWII and the Cold War use real 1914, 1939 and 1960 borders.</p>
 </section>
 
@@ -183,6 +186,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
     <div id="items"></div>
   </div>
   <div id="mayor"></div>
+  <div id="waitbar" aria-live="polite"></div>
   <div id="bar">
     <button id="shopBtn" class="red">Shop</button>
     <button id="logBtn">News</button>
@@ -1094,7 +1098,7 @@ function mpLoad(k){const o=S.mp.ps[k];for(const f of PF)S[f]=o[f];S.mp.cur=k;
 function mpPass(){mpSave(S.mp.cur);const k=mpNext();mpLoad(k);S.sel=null;sheet();refresh();drawTray();home();saveGame();
  showModal(`<h2>Player ${k+1}, your turn!</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(S.me,42)} <b>${esc(nm(S.me))}</b></p><p class="note">Hand the device to Player ${k+1}. Everyone else, no peeking!</p><button class="go" data-close data-after="1" style="width:100%">Start my turn</button>`)}
 function mpOut(ev){const k=S.mp.cur;S.mp.out.push(k);const left=S.mp.list.map((c,j)=>j).filter(j=>!S.mp.out.includes(j));
- if(left.length<=1){S.over=true;showModal(`<h2>${left.length?`Player ${left[0]+1} wins!`:'Game over'}</h2><p>${esc(nm(S.me))} lost its last territory.</p>${left.length?`<p>${flagIcon(S.mp.list[left[0]],42)} <b>${esc(nm(S.mp.list[left[0]]))}</b> is the last one standing!</p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
+ if(left.length<=1){S.over=true;if(NET)sendState();showModal(`<h2>${left.length?`Player ${left[0]+1} wins!`:'Game over'}</h2><p>${esc(nm(S.me))} lost its last territory.</p>${left.length?`<p>${flagIcon(S.mp.list[left[0]],42)} <b>${esc(nm(S.mp.list[left[0]]))}</b> is the last one standing!</p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
  showModal(`<h2>Player ${k+1} is out!</h2><p>${esc(nm(S.me))} lost its last territory.</p><div class="log">${ev.map(t=>`<p>${esc(t)}</p>`).join('')}</div><button class="go" data-mppass style="width:100%;margin-top:12px">Pass to ${esc(mpNextName())}</button>`)}
 // set up extra human players after start() made player 1
 function mpSetup(list){S.mp={list,cur:0,ps:[],out:[]};mpSave(0);
@@ -1118,7 +1122,87 @@ function loadGame(){const o=hasSave();if(!o)return;const rev=v=>{if(v&&typeof v=
  drawCountries();fit();home();refresh();drawTray();if(S.mayor)mayorPanel();
  showModal(`<h2>Welcome back!</h2><p>${esc(TH.label)}, ${S.year.toFixed(1)}. You lead <b>${esc(nm(S.me))}</b>${S.mp?` (Player ${S.mp.cur+1})`:''}.</p><button class="go" data-close style="width:100%">Continue</button>`)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
-$('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;if(b.hasAttribute('data-mppass')){closeModal();mpPass()}});
+$('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;if(b.hasAttribute('data-mppass')){closeModal();if(NET)onlinePass();else mpPass()}});
+
+// ================= v3.6: online rooms (computers connect to each other with PeerJS; no game server) =================
+// Players only show as their country. No names and no chat, so nothing personal is shared.
+const PJ_URL='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js',PJ_SRI='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+const RP='lyon-wargame-v1-',PUB_SLOTS=12;
+let NET=null; // {host:bool, peer, conns:[], idx (my player number), room:{code,pub,th,players:[{nat,id}],started}}
+function loadPJ(){return new Promise((ok,no)=>{if(window.Peer)return ok();const s=document.createElement('script');s.src=PJ_URL;s.integrity=PJ_SRI;s.crossOrigin='anonymous';s.onload=()=>ok();s.onerror=()=>no(new Error('load'));document.head.appendChild(s)})}
+const thName=k=>(THS.find(t=>t[0]===k)||[0,k])[1];
+const codeGen=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s};
+function netSend(c,m){try{if(c&&c.open)c.send(m)}catch(e){}}
+function netAll(m,except){if(!NET)return;if(NET.host)NET.conns.forEach(c=>{if(c!==except)netSend(c,m)});else netSend(NET.conns[0],m)}
+function onlineMenu(msg){showModal(`<h2>Play online</h2>${msg?`<p id="shopMsg">${esc(msg)}</p>`:''}
+ <p class="note">Play with friends on other computers. Everyone shows up as their country, so no names are shared.</p>
+ <div class="sub">Make a room</div><p class="note">Uses the theater you picked: <b>${esc(thName(theater))}</b>${pick!=null?` and your country: <b>${esc(nm(pick))}</b>`:'. Pick your country first.'}</p>
+ <div class="row" style="margin-bottom:10px"><button class="go" data-oncreate="0" style="flex:1" ${pick==null?'disabled':''}>Private room (code)</button><button data-oncreate="1" style="flex:1" ${pick==null?'disabled':''}>Public room</button></div>
+ <div class="sub">Join a private room</div><div class="row" style="margin-bottom:10px"><input id="oncode" maxlength="5" placeholder="CODE" autocapitalize="characters" style="flex:1;font:20px Inter;letter-spacing:4px;text-transform:uppercase;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-onjoin style="flex:1">Join</button></div>
+ <div class="sub">Public rooms</div><div id="onpub" class="log"><p class="note">Tap "Find rooms" to look.</p></div><div class="row"><button data-onfind style="flex:1">Find rooms</button><button data-close style="flex:1">Close</button></div>`)}
+function newPeer(id){return new Promise((ok,no)=>{const p=id?new Peer(id):new Peer();let done=false;p.on('open',()=>{done=true;ok(p)});p.on('error',e=>{if(!done){done=true;try{p.destroy()}catch(_){}no(e)}})})}
+async function onCreate(pub){try{await loadPJ()}catch(e){onlineMenu("Couldn't load the online part. Check the internet connection.");return}
+ showModal('<h2>Making a room…</h2>');let peer=null,code=null;
+ if(pub){for(let k=0;k<PUB_SLOTS&&!peer;k++){try{peer=await newPeer(RP+'pub-'+k);code='PUB'+k}catch(e){if(e.type!=='unavailable-id'){onlineMenu('Could not reach the online service.');return}}}if(!peer){onlineMenu('All public rooms are full. Make a private room instead.');return}}
+ else{for(let k=0;k<5&&!peer;k++){code=codeGen();try{peer=await newPeer(RP+code)}catch(e){if(e.type!=='unavailable-id'){onlineMenu('Could not reach the online service.');return}}}}
+ NET={host:true,peer,conns:[],idx:0,room:{code,pub,th:theater,players:[{nat:pick,id:'host'}],started:false}};
+ peer.on('connection',c=>{c.on('data',m=>hostData(c,m));c.on('close',()=>hostLeft(c))});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});lobby()}
+function lobby(msg){const R=NET.room;useTheater(R.th);const taken=R.players.map(p=>p.nat).filter(x=>x!=null);const mine=R.players[NET.idx]&&R.players[NET.idx].nat;
+ const q=(($('#onq')||{}).value||'').trim().toLowerCase();
+ const list=mine!=null?[]:[...Array(NN).keys()].filter(i=>tOf(i).length&&!taken.includes(i)&&nm(i).toLowerCase().includes(q)).sort((a,b)=>tOf(b).length-tOf(a).length).slice(0,40);
+ showModal(`<h2>${R.pub?'Public room':'Private room'}</h2>${msg?`<p id="shopMsg">${esc(msg)}</p>`:''}
+ ${R.pub?`<p>Anyone can find this room in the public list.</p>`:`<p>Room code:</p><div class="big" style="letter-spacing:6px">${esc(R.code)}</div><p class="note">Send this code to your friends so they can join.</p>`}
+ <p>Theater: <b>${esc(thName(R.th))}</b></p><div class="sub">Players (${R.players.length}/4)</div><div class="log">${R.players.map((p,j)=>`<p style="display:flex;align-items:center;gap:8px">${p.nat!=null?flagIcon(p.nat,26):''} Player ${j+1}: <b>${p.nat!=null?esc(nm(p.nat)):'picking…'}</b>${j===NET.idx?' (you)':''}${j===0?' · host':''}</p>`).join('')}</div>
+ ${mine==null?`<div class="sub">Pick your country</div><input id="onq" type="search" placeholder="Type a country…" value="${esc(q)}" style="width:100%;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);margin-bottom:8px"><div class="chips">${list.map(i=>`<button data-onpick="${i}">${esc(nm(i))}</button>`).join('')}</div>`:''}
+ ${NET.host?`<div class="row" style="margin-top:12px"><button class="go" data-onstart style="flex:1" ${R.players.length<2||R.players.some(p=>p.nat==null)?'disabled':''}>Start the game</button><button data-onleave style="flex:1">Close room</button></div>`:`<p class="note">Waiting for the host to start…</p><button data-onleave style="width:100%">Leave</button>`}`);
+ const qi=$('#onq');if(qi){qi.oninput=()=>{const v=qi.value;lobby(msg);const n=$('#onq');n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}}
+function lobbyPush(){netAll({t:'lobby',room:NET.room});if(!NET.room.started&&$('#ovl').classList.contains('on'))lobby()}
+function hostData(c,m){const R=NET.room;
+ if(m.t==='info?'){netSend(c,{t:'info',code:R.code,th:R.th,nats:R.players.map(p=>p.nat).filter(x=>x!=null).map(nm),n:R.players.length,started:R.started});setTimeout(()=>{if(!R.players.some(p=>p.id===c.peer))c.close()},500);return}
+ if(m.t==='hello'){if(R.started||R.players.length>=4){netSend(c,{t:'full',started:R.started});return}if(!R.players.some(p=>p.id===c.peer)){R.players.push({nat:null,id:c.peer});NET.conns.push(c)}netSend(c,{t:'you',idx:R.players.findIndex(p=>p.id===c.peer)});lobbyPush();return}
+ if(m.t==='pick'){const p=R.players.find(p=>p.id===c.peer);if(p&&p.nat==null&&!R.players.some(q=>q.nat===m.nat))p.nat=m.nat;lobbyPush();return}
+ if(m.t==='state'){netAll(m,c);applyState(m);return}}
+function hostLeft(c){if(!NET)return;const R=NET.room;const j=R.players.findIndex(p=>p.id===c.peer);NET.conns=NET.conns.filter(x=>x!==c);if(j<0)return;
+ if(!R.started){R.players.splice(j,1);lobbyPush();return}
+ if(S&&S.mp&&!S.mp.out.includes(j)){S.mp.out.push(j);news(`Player ${j+1} (${nm(S.mp.list[j])}) left the game.`);if(S.mp.cur===j){S.mp.cur=j;const k=mpNext();mpLoad(k);sendState();netTurnUI()}else sendState()}}
+async function onFind(){try{await loadPJ()}catch(e){$('#onpub').innerHTML='<p>Couldn\'t load the online part.</p>';return}
+ $('#onpub').innerHTML='<p class="note">Looking…</p>';let me;try{me=await newPeer()}catch(e){$('#onpub').innerHTML='<p>Could not reach the online service.</p>';return}
+ const found=[];me.on('error',()=>{});
+ for(let k=0;k<PUB_SLOTS;k++){const c=me.connect(RP+'pub-'+k,{reliable:true});c.on('open',()=>netSend(c,{t:'info?'}));c.on('data',m=>{if(m.t==='info'){found.push({k,...m});show()}})}
+ const show=()=>{const el=$('#onpub');if(!el)return;el.innerHTML=found.length?found.sort((a,b)=>a.k-b.k).map(r=>`<p>${esc(thName(r.th))} · ${r.n}/4 players${r.nats.length?' · '+esc(r.nats.join(', ')):''} ${r.started?'<small style="float:right;opacity:.7">already playing</small>':r.n>=4?'<small style="float:right;opacity:.7">full</small>':`<button data-onjoinpub="${r.k}" style="float:right;padding:2px 10px">Join</button>`}</p>`).join(''):'<p class="note">No public rooms right now. Make one!</p>'};
+ setTimeout(()=>{show();try{me.destroy()}catch(e){}},3500)}
+async function onJoin(id){try{await loadPJ()}catch(e){onlineMenu("Couldn't load the online part.");return}
+ showModal('<h2>Joining…</h2>');let peer;try{peer=await newPeer()}catch(e){onlineMenu('Could not reach the online service.');return}
+ let ok=false;const c=peer.connect(id,{reliable:true});
+ peer.on('error',e=>{if(!ok){try{peer.destroy()}catch(_){}onlineMenu(e.type==='peer-unavailable'?'No room with that code. Check the code and try again.':'Could not join that room.')}});
+ c.on('open',()=>{ok=true;NET={host:false,peer,conns:[c],idx:-1,room:null};netSend(c,{t:'hello'})});
+ c.on('data',m=>{if(m.t==='full'){onlineMenu(m.started?'That game already started.':'That room is full.');try{peer.destroy()}catch(_){}NET=null;return}
+  if(m.t==='you'){NET.idx=m.idx}if(m.t==='lobby'){NET.room=m.room;if(!m.room.started)lobby()}if(m.t==='state')applyState(m)});
+ c.on('close',()=>{if(NET&&!NET.host){const was=NET;NET=null;try{was.peer.destroy()}catch(_){}$('#game').classList.remove('wait');showModal(`<h2>Disconnected</h2><p>The host left or the connection dropped.</p><button class="go" data-new style="width:100%">Back to start</button>`)}})}
+function onLeave(){if(!NET)return;try{NET.peer.destroy()}catch(e){}NET=null;$('#game').classList.remove('wait');closeModal();drawSetup()}
+function onStart(){const R=NET.room;R.started=true;theater=R.th;const list=R.players.map(p=>p.nat);closeModal();start(list[0],list);closeModal();sendState();netTurnUI(true)}
+function packState(){if(S.mp)mpSave(S.mp.cur);const base=TH_CACHE[TH.key].NAT.length;return {th:TH.key,seed,extra:NAT.slice(base),S:JSON.stringify(S,(k,v)=>v instanceof Set?{__set:[...v]}:v)}}
+function sendState(){if(!NET)return;netAll({t:'state',...packState()})}
+function applyState(m){const rev=v=>{if(typeof v==='string')return v.replace(/[<>"'`&]/g,'');if(v&&typeof v==='object'){if(Array.isArray(v.__set))return new Set(v.__set.map(rev));for(const k in v)v[k]=rev(v[k])}return v};
+ const first=!S||!$('#game').classList.contains('on');if(NET&&NET.room)NET.room.started=true;
+ if(first||TH.key!==m.th){theater=m.th;useTheater(theater)}NAT.length=TH_CACHE[m.th].NAT.length;for(const n of (m.extra||[]).slice(0,200)){const nn=String(n.n||'Rebels').replace(/[<>"'`&]/g,'').slice(0,40);NAT.push({n:nn,cap:n.cap|0,flag:procFlag(nn),rebel:1})}NN=NAT.length;seed=m.seed|0;
+ S=rev(JSON.parse(m.S));if(S.mp)mpLoad(S.mp.cur);
+ if(first){$('#setup').classList.remove('on');$('#game').classList.add('on');drawCountries();fit()}else buildFlags();
+ for(const p of $('#countries').children)p._f=null;refresh();drawTray();sheet();home();netTurnUI(first)}
+const myTurn=()=>!NET||!S||!S.mp||S.mp.cur===NET.idx;
+function netTurnUI(first){if(!NET||!S||!S.mp)return;const w=!myTurn();$('#game').classList.toggle('wait',w);
+ const p=S.mp.list[S.mp.cur];$('#waitbar').innerHTML=w?`${flagIcon(p,26)} <span>Player ${S.mp.cur+1} (<b>${esc(nm(p))}</b>) is playing… You are Player ${NET.idx+1} (${esc(nm(S.mp.list[NET.idx]))}).</span>`:'';
+ if(S.over){$('#game').classList.remove('wait');const L=S.mp.list.map((c,j)=>j).filter(j=>!S.mp.out.includes(j));showModal(`<h2>Game over</h2>${L.length===1?`<p>${flagIcon(S.mp.list[L[0]],42)} <b>Player ${L[0]+1} (${esc(nm(S.mp.list[L[0]]))}) wins!</b></p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
+ if(!w)showModal(`<h2>Your turn!</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(S.me,42)} <b>${esc(nm(S.me))}</b></p>${first&&S.turn===0?'<p class="note">You are Player '+(NET.idx+1)+'. Everyone takes turns. While others play, you can watch the map.</p>':''}<button class="go" data-close data-after="1" style="width:100%">Play</button>`);else if(first)closeModal()}
+// online pass: send the game to everyone instead of handing the device over
+function onlinePass(){mpSave(S.mp.cur);const k=mpNext();mpLoad(k);S.sel=null;sendState();saveGame();refresh();drawTray();sheet();netTurnUI()}
+$('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.oncreate!=null)onCreate(d.oncreate==='1');else if(b.hasAttribute('data-onjoin')){const v=($('#oncode').value||'').trim().toUpperCase();if(v.length===5)onJoin(RP+v)}
+ else if(d.onjoinpub!=null)onJoin(RP+'pub-'+d.onjoinpub);else if(b.hasAttribute('data-onfind'))onFind();
+ else if(d.onpick!=null){const n=+d.onpick;if(NET.host){if(!NET.room.players.some(p=>p.nat===n))NET.room.players[0].nat=n;lobbyPush();lobby()}else netSend(NET.conns[0],{t:'pick',nat:n})}
+ else if(b.hasAttribute('data-onstart'))onStart();else if(b.hasAttribute('data-new')&&NET){try{NET.peer.destroy()}catch(_){}NET=null;$('#game').classList.remove('wait')}else if(b.hasAttribute('data-onleave'))onLeave()},true);
+$('#onlineBtn').onclick=()=>onlineMenu();
 drawSetup();
 
 }
