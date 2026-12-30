@@ -171,7 +171,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
     <div class="stat" title="Gold"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#ffc83d"/></svg><span id="sGold">0</span></div>
     <div class="stat" title="Dollars"><i>$</i><span id="sUsd">0</span></div>
     <div class="stat" title="Infantry in reserve"><i>Inf</i><span id="sInf">0</span></div>
-    <div class="stat" title="Happiness"><i>Happy</i><span id="sHap">20</span></div>
+    <div class="stat" title="People"><i>Ppl</i><span id="sPpl">0</span></div><div class="stat" title="Happiness"><i>Happy</i><span id="sHap">20</span></div>
     <button id="focusBtn" aria-label="National focus"></button>
   </div>
   <div id="goalbar" aria-hidden="true"><div id="goalFill"></div><span id="goalMark"></span></div>
@@ -371,12 +371,12 @@ const U={
  ship:{n:'Battleship',s:'Ship',c:8,p:3,f:'M',mob:1,x:'Put it on land by the sea. That land can attack ANY enemy land that touches the sea.'},
  def:{n:'Defender',s:'Defend',c:1,p:2,dp:1,f:'M'},
  wall:{n:'Wall',s:'Wall',c:9,dp:4,f:'M'},
- train:{n:'Train',s:'Train',c:10,f:'M',x:'Lets this territory attack up to 4 provinces away.'},
+ city:{n:'City',s:'City',c:10,f:'E',x:'Grows +1 Person every turn. Trade People for cash or use 15 to build a Factory.'},
  factory:{n:'Factory',s:'Factory',c:10,f:'E',x:'Makes 10 Gold a turn. Upgrade for 10 Gold (+2), up to level 5.'},
  house:{n:'Recruitment House',s:'Recruit',c:5,f:'E',x:'Turns 30% of positive Happiness into free Infantry each turn.'},
  prop:{n:'Propaganda Post',s:'Propag.',c:7,f:'E',x:'+2 Happiness every turn.'}
 };
-const ORDER=['inf','shock','tank','panzer','plane','ship','def','wall','train','factory','house','prop'];
+const ORDER=['inf','shock','tank','panzer','plane','ship','def','wall','city','factory','house','prop'];
 function glyph(k,col){
  const tx=n=>`<text x="10" y="15" font-size="14" font-weight="800" text-anchor="middle" font-family="Saira Condensed,Inter" fill="${col}">${n}</text>`;
  return {inf:tx(1),shock:tx(2),panzer:tx(3),
@@ -385,7 +385,7 @@ function glyph(k,col){
   ship:`<path d="M2.5 11.5h15l-2.5 4.5H5z" fill="${col}"/><rect x="7" y="8" width="6" height="3.5" fill="${col}"/><rect x="9.2" y="4" width="1.6" height="4" fill="${col}"/><rect x="12" y="9" width="5" height="1.2" fill="${col}"/>`,
   def:`<rect x="4.5" y="4.5" width="11" height="11" fill="${col}"/>`,
   wall:`<rect x="3" y="8" width="14" height="4.5" fill="${col}"/>`,
-  train:`<rect x="3.5" y="6" width="10" height="6.5" fill="${col}"/><rect x="13.5" y="8.5" width="3" height="4" fill="${col}"/><circle cx="6.5" cy="14.5" r="1.8" fill="${col}"/><circle cx="12" cy="14.5" r="1.8" fill="${col}"/>`,
+  city:`<rect x="3" y="9" width="4" height="8" fill="${col}"/><rect x="8" y="4" width="4.5" height="13" fill="${col}"/><rect x="13.5" y="7" width="3.5" height="10" fill="${col}"/>`,
   factory:`<path d="M4 9.5 L10 4 L16 9.5Z" fill="${col}"/><rect x="5" y="9.5" width="10" height="7" fill="none" stroke="${col}" stroke-width="1.8"/>`,
   house:`<path d="M10 3.5 L16.5 9.5 V16.5 H12 V12.5 H8 V16.5 H3.5 V9.5Z" fill="${col}"/>`,
   prop:`<circle cx="10" cy="10" r="6.5" fill="none" stroke="${col}" stroke-width="1.6"/><circle cx="7.8" cy="8.5" r="1" fill="${col}"/><circle cx="12.2" cy="8.5" r="1" fill="${col}"/><path d="M7 11.5 Q10 14.5 13 11.5" fill="none" stroke="${col}" stroke-width="1.5"/>`}[k]||'';
@@ -456,7 +456,7 @@ const pw=()=>S.focus==='E'?.7:1;
 const power=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].mob?U[k].p:0),0)*pw());
 const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0);
 function hops(from,lim){const d=new Map([[from,0]]),q=[from];while(q.length){const c=q.shift();if(d.get(c)>=lim)continue;for(const n of T[c].nb)if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d}
-function sources(t){const out=[];for(const i of myT()){if(power(i)<=0)continue;if(T[i].nb.includes(t))out.push(i);else if(S.units[i].includes('train')&&hops(i,4).has(t))out.push(i);else if(S.units[i].includes('ship')&&T[t].co&&T[i].co)out.push(i);else if(S.units[i].includes('plane')&&!T[t].co&&hops(i,4).has(t))out.push(i)}return out}
+function sources(t){const out=[];for(const i of myT()){if(power(i)<=0)continue;if(T[i].nb.includes(t))out.push(i);else if(S.units[i].includes('ship')&&T[t].co&&T[i].co)out.push(i);else if(S.units[i].includes('plane')&&!T[t].co&&hops(i,4).has(t))out.push(i)}return out}
 function planesNear(t){let n=0;const by=[];for(const i of myT()){const free=S.units[i].filter(k=>k==='plane').length-(S.pUsed[i]||0);if(free>0&&hops(i,3).has(t)){n+=free;by.push([i,free])}}return {n,by}}
 function targets(){const s=new Set();for(const i of myT())for(const n of T[i].nb)if(!mine(n)&&!allies(S.owner[n],S.me))s.add(n);return s}
 const capital=()=>mine(NAT[S.me].cap)?NAT[S.me].cap:myT()[0];
@@ -601,19 +601,20 @@ function drop(k,i,from){
  if(!mine(i)){toast("Can't place there",`${T[i].n} belongs to ${nm(S.owner[i])}. Drop it on one of your own territories (bright blue).`);paint();return}
  if(k==='ship'&&!T[i].co){toast('Ships need the sea',`${T[i].n} has no coast. Put your Battleship on land that touches the sea.`);paint();return}
  const full=used(i)>=SLOTS[sizeOf(i)];
- if(from==='build'){if(S.gold+S.usd<U[k].c){toast('Not enough money',`${U[k].n} costs ${U[k].c}. You have ${S.gold} Gold and $${S.usd}.`);paint();return}
+ if(from==='build'){if(S.gold+S.usd<U[k].c){toast('Not enough money',`${U[k].n} costs ${U[k].c}. You have ${S.gold} Gold and $${fm(S.usd)}.`);paint();return}
   pay(U[k].c);
   if(full){S.reserve[k]=(S.reserve[k]||0)+1;toast('Sent to Reserve',`${T[i].n} is full, so your ${U[k].n} went to your Reserve.`)}
   else{S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}}
  else{if(full){toast('No room',`${T[i].n} is full (${used(i)}/${SLOTS[sizeOf(i)]}). Pick a territory with open slots.`);paint();return}S.reserve[k]--;S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}
  refresh();select(i);drawTray();
 }
-function pay(c){const g=Math.min(S.gold,c);S.gold-=g;S.usd-=c-g}
+function pay(c){const g=Math.min(S.gold,c);S.gold-=g;S.usd=Math.round((S.usd-(c-g))*2)/2}
+const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 
 // ================= HUD =================
 function refresh(){
  $('#date').innerHTML=S.year.toFixed(1)+'<small>Turn '+S.turn+'</small>';
- $('#sGold').textContent=S.gold;$('#sUsd').textContent=S.usd;$('#sInf').textContent=S.reserve.inf||0;
+ $('#sGold').textContent=S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
  $('#focusBtn').textContent=S.focus==='M'?'Military':'Economy';
  const pct=goalPct();$('#goalFill').style.width=Math.min(100,pct)+'%';$('#goalMark').style.left=S.goal+'%';
@@ -634,6 +635,7 @@ function sheet(){
   h+=`<div class="sub">Slots ${u} / ${cap}</div><div class="slots">${Array.from({length:cap},(_,k)=>`<i class="${k<u?'f':''}"></i>`).join('')}</div>`;
   h+=u?`<div class="toks">${S.units[i].map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Empty. Drag something here from the tray.</p>';
   h+=`<p class="note">Attack power: <b>${power(i)}</b> · Defense: <b>${guard(i)}</b>${S.focus==='E'?' (units at 70% under Economy)':''}</p>`;
+  h+=laborSheetHTML(i);
   if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div><p class="note">Makes ${10+2*(lv-1)} Gold a turn${S.focus==='M'?' (80% under Military)':''}.</p><button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
  }else{
   const neu=o<0,war=!neu&&isWar(S.me,o),st=S.stale.has(i),al=allies(o,S.me);
@@ -647,7 +649,7 @@ function sheet(){
    const src=sources(i);
    if(!src.length)h+=`<p class="note">To attack you need a bordering territory with troops, or a Train within 4 provinces.</p>`;
    else{if(S.src==null||!src.includes(S.src))S.src=src[0];
-    h+=`<div class="sub">Attack from</div><div class="chips">${src.map(s=>`<button data-src="${s}" class="${S.src===s?'sel':''}">${esc(T[s].n)} · ${power(s)}${T[s].nb.includes(i)?'':S.units[s].includes('train')&&hops(s,4).has(i)?' (train)':S.units[s].includes('ship')&&T[i].co&&T[s].co?' (ship)':' (paratroopers)'}</button>`).join('')}</div>`;
+    h+=`<div class="sub">Attack from</div><div class="chips">${src.map(s=>`<button data-src="${s}" class="${S.src===s?'sel':''}">${esc(T[s].n)} · ${power(s)}${T[s].nb.includes(i)?'':S.units[s].includes('ship')&&T[i].co&&T[s].co?' (ship)':' (paratroopers)'}</button>`).join('')}</div>`;
     if(st)h+=`<div class="sub"><label for="draft">Draft population: ${S.draft}% (+${S.draft/15*3} power, −${S.draft/15} Happy)</label></div><input id="draft" type="range" min="0" max="85" step="15" value="${S.draft}" style="margin-bottom:10px">`;
     h+=`<button class="red" data-atk="1" style="width:100%;margin-bottom:8px">Attack with ${power(S.src)+(st?S.draft/15*3:0)} power</button>`}
    const pl=planesNear(i);
@@ -768,14 +770,15 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 
 // ================= end turn =================
 $('#endBtn').onclick=()=>{
- if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0};
+ if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};
  let g=0,vol=0,pp=0;
  for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=10+2*((S.flv[i]||1)-1);if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
  g=Math.round(g*(S.focus==='M'?.8:1));const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
+ const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
  S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -809,7 +812,7 @@ $('#endBtn').onclick=()=>{
  if(S.mp&&!myT().length){mpOut(ev);return}
  if(!myT().length&&!S.over){if(offerMayor())return;S.over=true;showModal(`<h2>Defeated</h2><p>You lost your last territory.</p><button class="go" data-new style="width:100%">New game</button>`);return}
  if(!S.over)showModal(`<h2>${S.year.toFixed(1)}</h2><p class="note">Six months pass.</p>
-  <p>Gold ${before.g} → <b>${S.gold}</b> · $ ${before.u} → <b>${S.usd}</b> · Infantry ${before.i} → <b>${S.reserve.inf}</b> · Happy ${before.h} → <b>${S.happy}</b></p>
+  <p>Gold ${before.g} → <b>${S.gold}</b> · $ ${fm(before.u)} → <b>${fm(S.usd)}</b> · People ${before.p} → <b>${S.people||0}</b> · Infantry ${before.i} → <b>${S.reserve.inf}</b> · Happy ${before.h} → <b>${S.happy}</b></p>
   ${newFlagsHTML()}<div class="log">${ev.length?ev.map(t=>`<p>${esc(t)}</p>`).join(''):'<p>A quiet six months.</p>'}</div>
   ${S.mp?`<button class="go" data-mppass style="width:100%;margin-top:12px">Pass to ${esc(mpNextName())}</button>`:`<button class="go" data-close data-after="1" style="width:100%;margin-top:12px">Back to the map</button>`}`);
  checkGoal();saveGame();
@@ -839,7 +842,7 @@ const QUESTIONS=[
  {q:'A famous athlete wants money to win a world championship for us.',a:[['Sponsor them (−5 money)',5,s=>{s.happy+=rnd()<.5?4:1},'+1 to +4 Happy'],['No thanks',0,s=>{},'nothing changes']]},
  {q:'Workers in the factories are on strike!',a:[['Give them what they want (−8 money)',8,s=>{s.happy+=2},'+2 Happy'],['Send in the army',0,s=>{s.happy-=3;s.gold+=6},'+6 Gold, −3 Happy']]},
  {q:'Spies offer to steal enemy secrets.',a:[['Hire the spies (−7 money)',7,s=>{s.reserve.shock=(s.reserve.shock||0)+1;s.happy+=1},'+1 Shock Troop, +1 Happy'],['Too risky',0,s=>{},'nothing changes']]},
- {q:'The roads are full of holes. Fix them?',a:[['Fix the roads (−9 money)',9,s=>{s.happy+=2;s.reserve.train=(s.reserve.train||0)+1},'+2 Happy, +1 Train'],['Leave them',0,s=>{s.happy-=1},'−1 Happy']]},
+ {q:'The roads are full of holes. Fix them?',a:[['Fix the roads (−9 money)',9,s=>{s.happy+=2;s.reserve.city=(s.reserve.city||0)+1},'+2 Happy, +1 City'],['Leave them',0,s=>{s.happy-=1},'−1 Happy']]},
  {q:'Newspapers are saying mean things about you.',a:[['Let them talk',0,s=>{s.happy+=1},'+1 Happy (freedom!)'],['Shut them down',0,s=>{s.happy-=2;s.reserve.inf=(s.reserve.inf||0)+2},'−2 Happy, +2 Infantry']]},
  {q:'Volunteers want to join the army!',a:[['Welcome them',0,s=>{s.reserve.inf=(s.reserve.inf||0)+3},'+3 Infantry'],['Give them uniforms too (−4 money)',4,s=>{s.reserve.inf=(s.reserve.inf||0)+3;s.reserve.def=(s.reserve.def||0)+1;s.happy+=1},'+3 Infantry, +1 Defender, +1 Happy']]},
  {q:'Kids want a giant new park in the capital.',a:[['Build the park (−6 money)',6,s=>{s.happy+=3},'+3 Happy'],['Build a factory there instead',0,s=>{s.gold+=6;s.happy-=1},'+6 Gold, −1 Happy']]},
@@ -927,7 +930,7 @@ $('#warBtn').onclick=()=>{if(S&&!S.over)diplo()};
 function showModal(h){$('#modal').innerHTML=h;$('#ovl').classList.add('on');$('#modal').scrollTop=0;const b=$('#modal button');b&&b.focus()}
 function closeModal(after){$('#ovl').classList.remove('on');if(after)setTimeout(afterModal,30)}
 function toast(t,m){showModal(`<h2>${esc(t)}</h2><p style="white-space:pre-line">${esc(m)}</p><button class="go" data-close style="width:100%">OK</button>`)}
-function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${S.usd}</b> (${m} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>
+function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}
  <div class="shopg">${ORDER.map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
  <div class="row"><button class="go" data-place style="flex:1">Go place them</button><button data-close style="flex:1">Close</button></div>`}
 $('#shopBtn').onclick=()=>{if(S&&!S.over)showModal(shopHTML())};
@@ -973,6 +976,43 @@ function checkHappy(){
 function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.goalDone=true;setTimeout(()=>showModal(`<h2>Goal reached!</h2><p>You control ${pct.toFixed(1)}% of the world (puppets count). Your goal was ${S.goal}%.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
 window.__wg=()=>({S,T,NAT,sources,select});
 // first drawSetup() runs at the end of extra.js
+
+// ================= v3.7: People, labor trades, demolish and scrap =================
+const PERSON_CASH=0.5,TRADE_HAPPY=7,FACTORY_PEOPLE=15,REFUND=.75;
+const loseHappy=n=>{if(S.happy>0)S.happy=Math.max(0,S.happy-n)}; // a trade never pushes Happy below 0
+const half=v=>Math.round(v*2)/2;
+// what a thing on a tile cost to buy (factories include their upgrades)
+const paidFor=(k,i)=>U[k].c*(k==='factory'?(S.flv[i]||1):1);
+const refundOf=(k,i)=>half(paidFor(k,i)*REFUND);
+const isBuilding=k=>U[k].f==='E'||k==='wall';
+function fixOld(s){ // older saves: People start at 0 and Trains become Cities
+ const fix=o=>{if(!o)return;if(o.people==null)o.people=0;if(o.reserve&&o.reserve.train){o.reserve.city=(o.reserve.city||0)+o.reserve.train;delete o.reserve.train}};
+ fix(s);if(s.mp)s.mp.ps.forEach(fix);
+ if(s.units)s.units=s.units.map(us=>us.map(k=>k==='train'?'city':k))}
+function tradePeople(n){n=Math.min(n|0,S.people||0);if(n<1)return null;
+ S.people-=n;const cash=half(n*PERSON_CASH);S.usd=half(S.usd+cash);loseHappy(TRADE_HAPPY);S.acted=S.acted;
+ news(`Labor trade: ${n} People for $${fm(cash)} (−${TRADE_HAPPY} Happy).`);refresh();drawTray();return `Traded ${n} People for $${fm(cash)}. Your people are unhappy (−${TRADE_HAPPY} Happy).`}
+function laborFactory(i){if(!mine(i)||(S.people||0)<FACTORY_PEOPLE||S.units[i].includes('factory')||used(i)>=SLOTS[sizeOf(i)])return false;
+ S.people-=FACTORY_PEOPLE;S.units[i].push('factory');S.flv[i]=1;loseHappy(TRADE_HAPPY);
+ news(`Labor trade: ${FACTORY_PEOPLE} People built a Factory in ${T[i].n} (−${TRADE_HAPPY} Happy).`);refresh();drawTray();return true}
+function scrap(i,k){const j=S.units[i].indexOf(k);if(j<0||!mine(i))return;const cash=refundOf(k,i);S.units[i].splice(j,1);
+ if(k==='factory'&&!S.units[i].includes('factory'))delete S.flv[i];S.usd=half(S.usd+cash);
+ news(`${isBuilding(k)?'Demolished':'Scrapped'} ${U[k].n} in ${T[i].n}: +$${fm(cash)}.`);refresh();drawTray();sheet()}
+const tradeBtns=(src)=>{const p=S.people||0;return [1,10,p].filter((n,j,a)=>n>0&&n<=p&&a.indexOf(n)===j).map(n=>`<button data-trade="${n}" data-tsrc="${src}">Trade ${n===p&&n>10?'all '+n:n} (+$${fm(half(n*PERSON_CASH))})</button>`).join('')};
+function laborShopHTML(){const p=S.people||0;return `<div class="sub">Labor trade</div><p>You have <b>${p}</b> People. Each one trades for <b>$0.5</b>. Every trade costs <b>−${TRADE_HAPPY} Happy</b>.</p>
+ ${p?`<div class="row" style="margin-bottom:8px"><input id="tradeN" type="number" min="1" max="${p}" value="${Math.min(p,10)}" aria-label="People to trade" style="flex:1;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-tradein style="flex:1">Trade</button></div><div class="chips" style="margin-bottom:12px">${tradeBtns('shop')}</div>`:'<p class="note">Build Cities to grow People.</p>'}`}
+function laborSheetHTML(i){const p=S.people||0;let h='';const us=S.units[i];
+ if(us.includes('city'))h+=`<div class="sub">City · ${p} People</div><p class="note">Each City grows +1 Person a turn. Trades cost −${TRADE_HAPPY} Happy.</p>${p?`<div class="chips" style="margin-bottom:8px">${tradeBtns('sheet')}</div>`:''}`;
+ if(!us.includes('factory')&&used(i)<SLOTS[sizeOf(i)])h+=`<button data-lfac ${p<FACTORY_PEOPLE?'disabled':''} style="width:100%;margin-bottom:8px">Build Factory with ${FACTORY_PEOPLE} People (−${TRADE_HAPPY} Happy)${p<FACTORY_PEOPLE?` · you have ${p}`:''}</button>`;
+ const kinds=[...new Set(us)];if(kinds.length){h+=`<div class="sub">Demolish or scrap (75% back)</div><div class="chips" style="margin-bottom:10px">${kinds.map(k=>`<button data-scrap="${k}" class="${isBuilding(k)?'':'red'}">${isBuilding(k)?'Demolish':'Scrap'} ${U[k].n} (+$${fm(refundOf(k,i))})</button>`).join('')}</div>`}
+ return h}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const i=S.sel;
+ if(b.dataset.trade!=null){tradePeople(+b.dataset.trade);sheet()}
+ else if(b.hasAttribute('data-lfac')){laborFactory(i);sheet()}
+ else if(b.dataset.scrap!=null)scrap(i,b.dataset.scrap)},true);
+$('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;
+ const n=b.dataset.trade!=null?+b.dataset.trade:b.hasAttribute('data-tradein')?+(($('#tradeN')||{}).value||0):0;
+ if(n>0){const msg=tradePeople(n)||'You need People to trade.';const y=$('#modal').scrollTop;$('#modal').innerHTML=shopHTML(msg);$('#modal').scrollTop=y}});
 
 // ================= v3.4: tribute, random wars, unrest, new countries, mayor mode =================
 function subjTribute(){const cnt={};for(const i of myPuppetT()){const o=S.owner[i];cnt[o]=(cnt[o]||0)+1}
@@ -1024,7 +1064,7 @@ const MPET=[
  ['Fix the potholes on Main Street',4,2,0],['Build a new school',10,4,1],['Open a public swimming pool',8,3,0],['Lower the price of bread',6,3,1],
  ['Throw a big summer festival',5,3,0],['Build a hospital',12,5,1],['Plant trees in the park',3,2,0],['Stop soldiers from living in our houses',0,4,3],
  ['Let us print our own newspaper',0,4,3],['Let us fly our old flag on holidays',0,5,3],['Build a football stadium',12,5,1],['Put more police on the streets',6,2,0],
- ['Fix the old bridge before it falls down',8,3,0],['Lower taxes for farmers',4,3,2],['Teach our old language in school',2,4,3],['Build a train station',10,4,1],
+ ['Fix the old bridge before it falls down',8,3,0],['Lower taxes for farmers',4,3,2],['Teach our old language in school',2,4,3],['Build a bus station',10,4,1],
  ['Free ice cream day for all the kids',3,3,0],['Let our young people skip the army',0,5,3],['Build a library',6,3,0],['Clean up the dirty river',5,2,0],
  ['Open a zoo',9,4,0],['Give workers one day off every week',2,3,1],['Let the protesters out of jail',0,4,3],['Build a fire station',6,2,0],
  ['Put up street lights',4,2,0],['Let us vote for our own city council',0,5,3],['Build a giant statue of the {T}',6,-1,0,10],['Send food to the hungry villages',5,3,0],
@@ -1088,7 +1128,7 @@ $('#mayor').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // ================= v3.5: pass-and-play multiplayer + saves =================
 const isHuman=c=>c===(S&&S.me)||!!(S&&S.mp&&S.mp.list.includes(c));
 const mpLast=()=>{const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k<=S.mp.cur};
-const PF=['me','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn'];
+const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn'];
 function mpNext(){const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k}
 const mpNextName=()=>{const k=mpNext();return `Player ${k+1} (${nm(S.mp.list[k])})`};
 function mpSave(k){const o={};for(const f of PF)o[f]=S[f];S.mp.ps[k]=o}
@@ -1103,7 +1143,7 @@ function mpOut(ev){const k=S.mp.cur;S.mp.out.push(k);const left=S.mp.list.map((c
 // set up extra human players after start() made player 1
 function mpSetup(list){S.mp={list,cur:0,ps:[],out:[]};mpSave(0);
  for(let k=1;k<list.length;k++){const me=list[k];const o={};for(const f of PF)o[f]=S.mp.ps[0][f];
-  Object.assign(o,{me,gold:20,usd:10,happy:20,switches:3,war:new Set(),reserve:{inf:3},calm:0,acted:false,idle:0,pUsed:{},myAlliance:null,left:false,pendingJoin:null,demand:null,pendDemand:null,petTurn:null,revoltTurn:null,peaceTry:{},keep:new Set(),sel:null,src:null,draft:0,tab:'build',plan:false,arrows:[],goalDone:false,demanding:null,stale:new Set(),encDone:new Set()});
+  Object.assign(o,{me,people:0,gold:20,usd:10,happy:20,switches:3,war:new Set(),reserve:{inf:3},calm:0,acted:false,idle:0,pUsed:{},myAlliance:null,left:false,pendingJoin:null,demand:null,pendDemand:null,petTurn:null,revoltTurn:null,peaceTry:{},keep:new Set(),sel:null,src:null,draft:0,tab:'build',plan:false,arrows:[],goalDone:false,demanding:null,stale:new Set(),encDone:new Set()});
   const mt=tOf(me);o.base=mt.reduce((s,i)=>s+T[i].a,0)/Math.max(1,mt.length);
   S.aiw=S.aiw.filter(([a,b])=>{if(a===me){o.war.add(b);return false}if(b===me){o.war.add(a);return false}return true});
   for(const c of list)if(c!==me&&S.mp.ps[0].war.has(me))o.war.add(list[0]);
@@ -1117,7 +1157,7 @@ function saveGame(){if(!S||S.over)return;try{if(S.mp)mpSave(S.mp.cur);const base
  const j=JSON.stringify({v:1,th:TH.key,seed,extra:NAT.slice(base),S},(k,v)=>v instanceof Set?{__set:[...v]}:v);localStorage.setItem(SAVEKEY,j)}catch(e){}}
 function hasSave(){try{const j=localStorage.getItem(SAVEKEY);if(!j)return null;const o=JSON.parse(j);return o}catch(e){return null}}
 function loadGame(){const o=hasSave();if(!o)return;const rev=v=>{if(v&&typeof v==='object'){if(Array.isArray(v.__set))return new Set(v.__set.map(rev));for(const k in v)v[k]=rev(v[k])}return v};
- theater=o.th;useTheater(theater);for(const n of o.extra)NAT.push(n);NN=NAT.length;seed=o.seed;S=rev(o.S);
+ theater=o.th;useTheater(theater);for(const n of o.extra)NAT.push(n);NN=NAT.length;seed=o.seed;S=rev(o.S);fixOld(S);
  $('#setup').classList.remove('on');$('#game').classList.add('on');$('#game').classList.toggle('mayor',!!S.mayor);
  drawCountries();fit();home();refresh();drawTray();if(S.mayor)mayorPanel();
  showModal(`<h2>Welcome back!</h2><p>${esc(TH.label)}, ${S.year.toFixed(1)}. You lead <b>${esc(nm(S.me))}</b>${S.mp?` (Player ${S.mp.cur+1})`:''}.</p><button class="go" data-close style="width:100%">Continue</button>`)}
@@ -1187,7 +1227,7 @@ function sendState(){if(!NET)return;netAll({t:'state',...packState()})}
 function applyState(m){const rev=v=>{if(typeof v==='string')return v.replace(/[<>"'`&]/g,'');if(v&&typeof v==='object'){if(Array.isArray(v.__set))return new Set(v.__set.map(rev));for(const k in v)v[k]=rev(v[k])}return v};
  const first=!S||!$('#game').classList.contains('on');if(NET&&NET.room)NET.room.started=true;
  if(first||TH.key!==m.th){theater=m.th;useTheater(theater)}NAT.length=TH_CACHE[m.th].NAT.length;for(const n of (m.extra||[]).slice(0,200)){const nn=String(n.n||'Rebels').replace(/[<>"'`&]/g,'').slice(0,40);NAT.push({n:nn,cap:n.cap|0,flag:procFlag(nn),rebel:1})}NN=NAT.length;seed=m.seed|0;
- S=rev(JSON.parse(m.S));if(S.mp)mpLoad(S.mp.cur);
+ S=rev(JSON.parse(m.S));fixOld(S);if(S.mp)mpLoad(S.mp.cur);
  if(first){$('#setup').classList.remove('on');$('#game').classList.add('on');drawCountries();fit()}else buildFlags();
  for(const p of $('#countries').children)p._f=null;refresh();drawTray();sheet();home();netTurnUI(first)}
 const myTurn=()=>!NET||!S||!S.mp||S.mp.cur===NET.idx;
