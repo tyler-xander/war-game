@@ -178,7 +178,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
   <div id="mapwrap">
     <svg id="map" role="img" aria-label="World map"><defs id="flagdefs"></defs><g id="vp"><g id="countries"></g><g id="natb"></g><g id="targets"></g><g id="selg"></g><g id="tokg"></g></g></svg>
     <div id="legend"><div><em style="background:var(--me)"></em>You</div><div><b></b>Can attack</div><div><em style="background:#56606c"></em>Neutral</div></div>
-    <div id="zoom"><button id="flagBtn" aria-label="Switch flag map or color map"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h12l-3 4 3 4H6z" fill="currentColor"/></svg></button><button id="planBtn" aria-label="Battle plan: draw where troops go"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 C8 17, 9 9, 15 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 3"/><path d="M13 4 L21 7 L15 12Z" fill="currentColor"/></svg></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zhome" aria-label="Go to capital" style="font-size:16px">★</button></div>
+    <div id="zoom"><button id="flagBtn" aria-label="Switch map: flags, colors or terrain"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h12l-3 4 3 4H6z" fill="currentColor"/></svg></button><button id="wxBtn" aria-label="Weather report" style="font-size:20px">🌦️</button><button id="planBtn" aria-label="Battle plan: draw where troops go"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 C8 17, 9 9, 15 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 3"/><path d="M13 4 L21 7 L15 12Z" fill="currentColor"/></svg></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zhome" aria-label="Go to capital" style="font-size:16px">★</button></div>
     <div id="sheet" aria-live="polite"></div>
   </div>
   <div id="tray">
@@ -456,9 +456,9 @@ const myPuppetT=()=>{const a=[];for(let i=0;i<N;i++){const o=S.owner[i];if(o>=0&
 const used=i=>S.units[i].length;
 const pw=()=>S.focus==='E'?.7:1;
 const power=i=>Math.round(uOf(i).reduce((s,k)=>s+(U[k].mob?U[k].p:0),0)*pw());
-const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0);
+const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0)+(canadaLand(i)?CANADA_DEF:0);
 function hops(from,lim){const d=new Map([[from,0]]),q=[from];while(q.length){const c=q.shift();if(d.get(c)>=lim)continue;for(const n of T[c].nb)if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d}
-function sources(t){const out=[];for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co)out.push(i);else if(us.includes('plane')&&!T[t].co&&hops(i,4).has(t))out.push(i)}return out}
+function sources(t){const out=[];for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co&&wxOf(i)!=='storm'&&wxOf(t)!=='storm')out.push(i);else if(us.includes('plane')&&!T[t].co&&wxOf(t)!=='snow'&&hops(i,4).has(t))out.push(i)}return out}
 function planesNear(t){let n=0;const by=[];for(const i of myT()){const free=S.units[i].filter(k=>k==='plane').length-(S.pUsed[i]||0);if(free>0&&hops(i,3).has(t)){n+=free;by.push([i,free])}}return {n,by}}
 function targets(){const s=new Set();for(const i of myT())for(const n of T[i].nb)if(!mine(n)&&!allies(S.owner[n],S.me))s.add(n);return s}
 const capital=()=>mine(NAT[S.me].cap)?NAT[S.me].cap:myT()[0];
@@ -511,7 +511,7 @@ function flagBoxes(){const box={};const capOf=c=>{const cp=NAT[c]&&NAT[c].cap;re
  const first={};for(let i=0;i<N;i++){const k=S.owner[i]<0?T[i].c:S.owner[i];if(first[k]==null)first[k]=i}
  for(let i=0;i<N;i++){const k=S.owner[i]<0?T[i].c:S.owner[i];const ref=capOf(k)??first[k];if(Math.hypot(T[i].x-T[ref].x,T[i].y-T[ref].y)>90&&i!==ref)continue;const b=T[i].bb;if(!b)continue;const q=box[k];if(!q)box[k]=b.slice();else{q[0]=Math.min(q[0],b[0]);q[1]=Math.min(q[1],b[1]);q[2]=Math.max(q[2],b[2]);q[3]=Math.max(q[3],b[3])}}
  for(const k in box){const p=document.getElementById('fl'+k);if(!p)continue;const [x0,y0,x1,y1]=box[k];const w=Math.max(x1-x0,.5),h=Math.max(y1-y0,.5);const k2=p.dataset.bb,nb=[x0,y0,w,h].map(v=>v.toFixed(2)).join(',');if(k2===nb)continue;p.dataset.bb=nb;p.setAttribute('x',x0);p.setAttribute('y',y0);p.setAttribute('width',w);p.setAttribute('height',h)}}
-let flagMode=true;try{flagMode=localStorage.getItem('wgFlags')!=='0'}catch(e){}
+let mapMode=0;try{const v=localStorage.getItem('wgFlags');mapMode=v==='0'?1:v==='2'?2:0}catch(e){}let flagMode=mapMode===0;
 const OWNFLAG=['Canada','Australia','New Zealand','British Raj','South Africa'];
 function natFlagSvg(c,d=0){const n=NAT[c];if(d===0){const m=fullBy(c);if(m>=0)return `<svg width="30" height="20" viewBox="0 0 30 20">${natFlagSvg(c,1)}</svg><svg width="15" height="20" viewBox="0 0 15 20" preserveAspectRatio="none">${natFlagSvg(m,1)}</svg><rect x="14.6" width=".8" height="20" fill="#000" opacity=".5"/>`}if(n.colOf&&!OWNFLAG.includes(n.n)&&!(TH_FLAGS[TH.key]||{})[n.n]&&d<2){const m=nat(n.colOf),h=hashS(n.n);const brit=/British|United Kingdom/.test(n.colOf);const base=brit?['#012169','#c8102e'][h%2]:['#0b4ea2','#c8102e','#1e7b3c','#b8860b','#5b2a86','#0a6e6e'][h%6];
   return `<rect width="30" height="20" fill="${base}"/>${m>=0?`<svg width="15" height="10" viewBox="0 0 30 20">${natFlagSvg(m,d+1)}</svg>`:''}<circle cx="22" cy="12" r="3.8" fill="#fff"/><circle cx="22" cy="12" r="2.3" fill="${base}"/>`}
@@ -519,11 +519,11 @@ function natFlagSvg(c,d=0){const n=NAT[c];if(d===0){const m=fullBy(c);if(m>=0)re
 function flagPat(c){return `<pattern id="fl${c}" patternUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" viewBox="0 0 30 20" preserveAspectRatio="xMidYMid slice">${natFlagSvg(c)}</pattern>`}
 function buildFlags(){$('#flagdefs').innerHTML=NAT.map((n,c)=>flagPat(c)).join('')}
 function flagIcon(c,w=22){return `<svg width="${w}" height="${Math.round(w*2/3)}" viewBox="0 0 30 20" style="vertical-align:-3px;border-radius:2px;outline:1px solid #0006">${natFlagSvg(c)}</svg>`}
-function fillOf(i){const o=S.owner[i];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--me)';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
+function fillOf(i){const o=S.owner[i];if(mapMode===2)return BIOME_COL[biome(i)];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--me)';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
 function paint(){
  const ps=$('#countries').children;
  for(let i=0;i<N;i++){const f=fillOf(i);if(ps[i]._f!==f){ps[i]._f=f;ps[i].style.fill=f}ps[i].classList.toggle('me',S.owner[i]===S.me||(S.mayor&&i===S.mayor.city));ps[i].style.opacity=flagMode&&S.owner[i]<0?'.45':'';ps[i].classList.toggle('sub',S.owner[i]>=0&&S.master[S.owner[i]]===S.me)}
- $('#map').classList.toggle('flags',flagMode);if(flagMode)flagBoxes();
+ $('#map').classList.toggle('flags',flagMode||mapMode===2);if(flagMode)flagBoxes();
  $('#targets').innerHTML=[...targets()].map(i=>`<path class="t" d="${T[i].d}"/>`).join('');
  $('#selg').innerHTML=S.sel!=null?`<path class="s" d="${T[S.sel].d}"/>`:'';
  drawTokens();
@@ -535,7 +535,7 @@ function drawTokens(){
  const sc=1/V.k,sz=14;
  let h=myT().map(i=>{const us=S.units[i];if(!us.length)return'';const show=[...new Set(us)].slice(0,3);const c=T[i];const w=show.length*(sz+2)+(us.length>show.length?sz:0);
   return `<g transform="translate(${c.x} ${c.y}) scale(${sc}) translate(${-w/2} ${-sz/2})" pointer-events="none">${show.map((k,j)=>`<g transform="translate(${j*(sz+2)} 0) scale(${sz/20})">${inner(k)}</g>`).join('')}${us.length>show.length?`<text x="${show.length*(sz+2)+1}" y="${sz-3}" font-size="10" font-weight="700" fill="#fff" stroke="#06111c" stroke-width="2.5" paint-order="stroke">+${us.length-show.length}</text>`:''}</g>`}).join('');
- h+=abroadTokens(sc,sz);h+=S.arrows.map(a=>arrowSvg(a.p,a.col,sc)).join('');
+ h+=wxTokens(sc)+abroadTokens(sc,sz);h+=S.arrows.map(a=>arrowSvg(a.p,a.col,sc)).join('');
  if(drawPts.length>1)h+=`<path d="M${drawPts.map(p=>p.join(' ')).join('L')}" fill="none" stroke="#ffc83d" stroke-width="4" stroke-dasharray="8 5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
  $('#tokg').innerHTML=h;
 }
@@ -601,6 +601,7 @@ addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&drag)dEnd(false)});
 function hint(t){const h=$('#hint');h.textContent=t;h.style.display=t?'block':'none'}
 function drop(k,i,from){
  if(!mine(i)){toast("Can't place there",`${T[i].n} belongs to ${nm(S.owner[i])}. Drop it on one of your own territories (bright blue).`);paint();return}
+ if(flooded(i)){toast('Flooded!',`${T[i].n} is flooded this turn. Put it somewhere else.`);paint();return}
  if(k==='port'&&!T[i].co){toast('Ports need the sea',`${T[i].n} has no coast. Put your Port on land that touches the sea.`);paint();return}
  if(k==='ship'&&!T[i].co){toast('Ships need the sea',`${T[i].n} has no coast. Put your Battleship on land that touches the sea.`);paint();return}
  const full=used(i)>=SLOTS[sizeOf(i)];
@@ -616,7 +617,7 @@ const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 
 // ================= HUD =================
 function refresh(){
- $('#date').innerHTML=S.year.toFixed(1)+'<small>Turn '+S.turn+'</small>';
+ $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+'</small>';
  $('#sGold').textContent=S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
  $('#focusBtn').textContent=S.focus==='M'?'Military':'Economy';
@@ -655,12 +656,12 @@ function sheet(){
    else{if(S.src==null||!src.includes(S.src))S.src=src[0];
     h+=`<div class="sub">Attack from</div><div class="chips">${src.map(s=>`<button data-src="${s}" class="${S.src===s?'sel':''}">${esc(T[s].n)} · ${power(s)}${mine(s)?'':' (base)'}${T[s].nb.includes(i)?'':uOf(s).includes('ship')&&T[i].co&&T[s].co?' (ship)':' (paratroopers)'}</button>`).join('')}</div>`;
     if(st)h+=`<div class="sub"><label for="draft">Draft population: ${S.draft}% (+${S.draft/15*3} power, −${S.draft/15} Happy)</label></div><input id="draft" type="range" min="0" max="85" step="15" value="${S.draft}" style="margin-bottom:10px">`;
-    h+=`<button class="red" data-atk="1" style="width:100%;margin-bottom:8px">Attack with ${power(S.src)+(st?S.draft/15*3:0)} power</button>`}
+    h+=`<button class="red" data-atk="1" style="width:100%;margin-bottom:8px">Attack with ${wxAtk(S.src,i,power(S.src))+(st?S.draft/15*3:0)} power</button>`}
    const pl=planesNear(i);
    h+=pl.n?`<button data-bomb="1" style="width:100%;margin-bottom:12px">Bomb it with ${pl.n} plane${pl.n>1?'s':''} (−2 defense each)</button>`:`<p class="note">Bombing Planes within 3 provinces can bomb here.</p>`;
   }
  }
- el.innerHTML=h;
+ h+=wxNote(i);el.innerHTML=h;
 }
 function warnText(o){
  if(o<0)return `<p class="note" style="color:#ffb3a3">Attacking a neutral makes 1 to 10 nations declare war on you.</p>`;
@@ -695,17 +696,17 @@ function provoke(t){ // called when you attack or bomb territory t
 // ================= combat =================
 function biggest(n){const out=[];for(const [k,p] of [['panzer',5],['tank',4],['shock',3],['inf',1]])while(n>=p){out.push(k);n-=p}return out}
 function fight(t,atk){ // resolve one fight vs territory t, returns {res,diff,def,mod}
- const sz=sizeOf(t),st=S.stale.has(t),def=S.def[t],diff=atk-def,was=S.owner[t];let res,mod;
+ const sz=sizeOf(t),st=S.stale.has(t),cb=canadaLand(t)?CANADA_DEF:0,def=S.def[t]+cb,diff=atk-def,was=S.owner[t];let res,mod;
  if(diff>0&&(!st||diff>=4)){res='w';mod=MOD[sz].V;S.owner[t]=S.me;S.flips[t]++;S.stale.delete(t);S.units[t]=[];S.def[t]=0;checkCapital(was,t)}
- else if(diff>=0){res='s';mod=MOD[sz].S;S.stale.add(t);S.def[t]=Math.max(1,def-Math.min(atk,def)+1)}
- else{res='l';mod=MOD[sz].L;S.def[t]=def-atk}
+ else if(diff>=0){res='s';mod=MOD[sz].S;S.stale.add(t);S.def[t]=Math.max(1,def-Math.min(atk,def)+1-cb)}
+ else{res='l';mod=MOD[sz].L;S.def[t]=Math.max(1,def-atk-cb)}
  S.happy+=mod;return {res,diff,def,mod,was}}
 function placeLeft(t,n){for(const k of biggest(n)){if(used(t)<SLOTS[sizeOf(t)])S.units[t].push(k);else S.reserve[k]=(S.reserve[k]||0)+1}}
 let pendingPuppet=[];
 function checkCapital(was,t){if(was>=0&&NAT[was].cap===t&&was!==S.me&&tOf(was).some(i=>S.owner[i]===was))pendingPuppet.push(was)}
 function attack(s,t){
  const st=S.stale.has(t),drafted=st?S.draft:0;const dec=provoke(t);
- const atk=power(s)+drafted/15*3;
+ const atk=wxAtk(s,t,power(s))+drafted/15*3;
  if(mine(s))S.units[s]=S.units[s].filter(k=>!U[k].mob);else clearBase(s);if(drafted)S.happy-=drafted/15;
  const r=fight(t,atk);if(r.res==='w')placeLeft(t,r.diff);
  news(r.res==='w'?`You conquered ${T[t].n}! ${atk} − ${r.def} = ${r.diff}.`:r.res==='s'?`Stalemate at ${T[t].n}.`:`Your attack on ${T[t].n} failed (${atk} vs ${r.def}).`);
@@ -722,7 +723,7 @@ function attack(s,t){
 function afterAction(){checkHappy();refresh();sheet();drawTray();checkGoal()}
 function bomb(t){
  const pl=planesNear(t);if(!pl.n)return;const dec=provoke(t);let lost=0,hit=0;
- for(const [i,n] of pl.by){S.pUsed[i]=(S.pUsed[i]||0)+n;for(let k=0;k<n;k++){hit+=2;if(rnd()<.2){const j=S.units[i].indexOf('plane');if(j>=0){S.units[i].splice(j,1);lost++;S.pUsed[i]--}}}}
+ for(const [i,n] of pl.by){S.pUsed[i]=(S.pUsed[i]||0)+n;for(let k=0;k<n;k++){hit+=wxOf(t)==='clear'?3:2;if(rnd()<.2){const j=S.units[i].indexOf('plane');if(j>=0){S.units[i].splice(j,1);lost++;S.pUsed[i]--}}}}
  const before=S.def[t];S.def[t]=Math.max(0,S.def[t]-hit);S.seen=S.seen||{};S.seen[t]=S.turn;
  news(`Your planes bombed ${T[t].n}: defense ${before} → ${S.def[t]}${lost?`, ${lost} plane${lost>1?'s':''} shot down`:''}.`);
  showModal(`${BOOM}<h2 style="text-align:center">Bombs away!</h2><p>${pl.n} plane${pl.n>1?'s':''} bombed <b>${esc(T[t].n)}</b>.</p><div class="math"><span>${before}</span> → <span class="w">${S.def[t]}</span></div><p class="note" style="text-align:center">Enemy defense, spotted by your bombers.</p>
@@ -774,15 +775,15 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 
 // ================= end turn =================
 $('#endBtn').onclick=()=>{
- if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};
+ if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
  let g=0,vol=0,pp=0;
  for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=10+2*((S.flv[i]||1)-1);if(k==='port')g+=PORT_GOLD;if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
- g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));g=depTake(g);const pg=subjTribute();
+ g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));if(S.disaster&&S.disaster.k==='drought')g=Math.round(g/2);g=depTake(g);const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
- S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5}S.pUsed={};
+ S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5;wxNextTurn()}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -929,7 +930,7 @@ function diplo(msg){
  <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-peace="${x}" style="float:right;padding:2px 8px">🕊 Make peace</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
  <div class="sub">Other wars</div><div class="log">${S.aiw.filter(([x,y])=>S.owner.includes(x)&&S.owner.includes(y)).slice(0,14).map(([x,y])=>`<p>${esc(nm(x))} vs ${esc(nm(y))}${warName(x,y)?` <i>${esc(warName(x,y))}</i>`:''}</p>`).join('')||'<p>None</p>'}</div>
  <button class="go" data-close style="width:100%;margin-top:12px">Close</button>`)}
-$('#flagBtn').onclick=()=>{flagMode=!flagMode;try{localStorage.setItem('wgFlags',flagMode?'1':'0')}catch(e){}if(S)paint()};
+$('#flagBtn').onclick=()=>{mapMode=(mapMode+1)%3;flagMode=mapMode===0;try{localStorage.setItem('wgFlags',['1','0','2'][mapMode])}catch(e){}if(S){paint();hint(['Flag map','Color map','Terrain map: ice, tundra, forest, plains, desert, jungle'][mapMode]);setTimeout(()=>hint(''),1800)}};
 $('#warBtn').onclick=()=>{if(S&&!S.over)diplo()};
 
 // ================= modal plumbing =================
@@ -1074,6 +1075,7 @@ function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return
  if(base){const mob=['inf','shock','tank','panzer','plane','ship'];h+=`<div class="sub">Your Military Base · ${base.u.length} / ${BASE_CAP}</div>${base.u.length?`<div class="toks">${base.u.map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Send troops from your Reserve. You can attack from here.</p>'}`;
   const can=mob.filter(k=>(S.reserve[k]||0)>0);if(base.u.length<BASE_CAP&&can.length)h+=`<div class="chips" style="margin-bottom:10px">${can.map(k=>`<button data-bst="${k}">Send ${U[k].s} (${S.reserve[k]})</button>`).join('')}</div>`;
   else if(base.u.length<BASE_CAP)h+=`<p class="note">Buy troops in the Shop, then send them here.</p>`}
+ h+=cityInvadeHTML(i);
  if(isWar(S.me,o))return h;
  const full=used(i)+here.length>=SLOTS[sizeOf(i)],money=S.gold+S.usd,k='ff'+dk(S.me,o);
  const opts=ABK.filter(x=>!here.some(e=>e.o===S.me&&e.k===x));
@@ -1113,7 +1115,7 @@ function ffTurn(ev){ffInit();let ppl=0,hap=0;
   if(o===S.me){if(e.k!=='base'&&used(e.t)<SLOTS[sizeOf(e.t)]){S.units[e.t].push(e.k);if(e.k==='factory')S.flv[e.t]=S.flv[e.t]||1}if(e.k==='base')for(const u of e.u)if(used(e.t)<SLOTS[sizeOf(e.t)])S.units[e.t].push(u);else S.reserve[u]=(S.reserve[u]||0)+1;return false}
   return o>=0});
  for(const h of hostsOf(S.me)){const es=abOf(S.me,h),key=dk(S.me,h);
-  if(isWar(S.me,h)){S.abroad=S.abroad.filter(e=>!es.includes(e));S.dep[key]=0;ev.push(`🏭 You are at war with ${nm(h)}, so you lost your ${es.length} building${es.length>1?'s':''} there.`);continue}
+  if(isWar(S.me,h)){const gone=es.filter(e=>e.k!=='city');S.abroad=S.abroad.filter(e=>!gone.includes(e));S.dep[key]=0;if(gone.length)ev.push(`🏭 You are at war with ${nm(h)}, so you lost ${gone.length} building${gone.length>1?'s':''} there. Your cities stay hidden.`);ppl+=es.filter(e=>e.k==='city').length;continue}
   ppl+=es.filter(e=>e.k==='city').length;hap+=2*es.filter(e=>e.k==='prop').length;
   const before=S.dep[key]||0;
   // computer nations can fight back before they become your satellite
@@ -1185,6 +1187,86 @@ function answerOffer(yes){const j=S.offers.findIndex(x=>x.to===S.me);if(j<0){clo
 // map icons for buildings abroad
 function abroadTokens(sc,sz){if(!S||!S.abroad)return '';const by={};for(const e of S.abroad){if(S.owner[e.t]===e.o)continue;(by[e.t]=by[e.t]||[]).push(e)}
  return Object.entries(by).map(([t,es])=>{const c=T[+t];const show=es.slice(0,3);const w=show.length*(sz+2);return `<g transform="translate(${c.x} ${c.y+sz*sc}) scale(${sc}) translate(${-w/2} ${-sz/2})" pointer-events="none" opacity="${es.some(e=>e.o===S.me)?1:.7}">${show.map((e,j)=>`<g transform="translate(${j*(sz+2)} 0) scale(${sz/20})">${inner(e.k)}</g>`).join('')}</g>`}).join('')}
+
+// ================= v3.13: seasons, weather, disasters, forecast, terrain map, Canada, City invasions =================
+// latitude from map y (fits Natural Earth positions: Moscow 56N, Cairo 30N, Queensland 20S)
+const latOf=i=>(301-T[i].y)/3.27;
+const isWinter=()=>S.year%1===0; // 2026.5 = summer, 2027.0 = winter (northern half)
+const seasonName=w=>w?'Winter':'Summer';
+const coldNow=i=>{const l=latOf(i);return isWinter()?l>=45:l<=-40};
+// rough land types from position
+function biome(i){const l=latOf(i),x=T[i].x,a=Math.abs(l);
+ if(a>=66)return 'ice';if(l>=55)return 'tundra';if(l>=47||l<=-42)return 'forest';
+ if((x>460&&x<700&&l>=15&&l<=33)||(x>820&&x<935&&l<=-19&&l>=-32)||(x>190&&x<265&&l>=28&&l<=38)||(x>690&&x<810&&l>=38&&l<=47)||(x>330&&x<360&&l<=-15&&l>=-30)||(x>550&&x<600&&l<=-17&&l>=-28))return 'desert';
+ if(a<=12)return 'jungle';return 'plains'}
+const BIOME_COL={ice:'#e8f1f7',tundra:'#9fb4a8',forest:'#2f6b3e',desert:'#d9b46a',jungle:'#1f7a3a',plains:'#7fae5a'};
+const BIOME_N={ice:'Ice',tundra:'Tundra',forest:'Forest',desert:'Desert',jungle:'Jungle',plains:'Plains'};
+// Canada is the hardest place to invade
+const CANADA=()=>NAT.findIndex(n=>n.n==='Canada');
+const canadaLand=i=>{const c=CANADA();return c>=0&&T[i].c===c};
+const CANADA_DEF=5;
+
+// ---------- weather ----------
+const WX={rain:['🌧️','Mud','Tanks and Panzers fight at half power here'],snow:['🌨️','Snow','No paratroopers can land here'],storm:['⛈️','Sea storm','Battleships can\'t attack to or from here'],heat:['🔥','Heat wave','Attacks here are 20% weaker'],clear:['☀️','Clear skies','Bombs hit harder here (−3 each)']};
+const wxOf=i=>(S&&S.wx&&S.wx[i])||null;
+function genWx(winter){const w={};const n=Math.max(12,Math.round(N/14));
+ for(let k=0;k<n;k++){const i=ri(0,N-1);if(w[i])continue;const l=latOf(i),cold=winter?l>=45:l<=-40,hot=biome(i)==='desert'&&!cold;
+  const opts=['rain','rain','clear'];if(T[i].co)opts.push('storm','storm');if(cold||Math.abs(l)>=58)opts.push('snow','snow','snow');if(hot)opts.push('heat','heat','heat');w[i]=opts[ri(0,opts.length-1)]}
+ return w}
+function wxInit(){if(!S)return;if(!S.wx)S.wx=genWx(isWinter());if(!S.wxN)S.wxN=genWx(!isWinter())}
+function wxNextTurn(){wxInit();S.wx=S.wxN;S.wxN=genWx(!isWinter())} // called right after the year moves on
+// attack power after weather, season and land
+function wxAtk(s,t,p){wxInit();let v=p;const w=wxOf(t);
+ if(w==='rain'){const arm=uOf(s).reduce((a,k)=>a+(k==='tank'||k==='panzer'?U[k].p:0),0)*pw();v-=arm/2}
+ if(w==='heat')v*=.8;
+ if(coldNow(t))v*=canadaLand(t)?.6:.75;
+ return Math.max(0,Math.round(v))}
+function wxNote(t){wxInit();const out=[];const w=wxOf(t);if(w)out.push(`${WX[w][0]} <b>${WX[w][1]}</b>: ${WX[w][2]}.`);
+ if(coldNow(t))out.push(`❄️ <b>${seasonName(isWinter())}</b> cold: attacks here are ${canadaLand(t)?'40':'25'}% weaker.`);
+ if(canadaLand(t))out.push(`🍁 <b>Canada</b> is the hardest place to invade: +${CANADA_DEF} defense.`);
+ return out.length?`<p class="note">${out.join('<br>')}</p>`:''}
+
+// ---------- disasters (rare, your land only) ----------
+function rollDisaster(){S.disaster=null;const r=rnd();const my=myT();if(!my.length)return;
+ if(r<.025){const co=my.filter(i=>T[i].co&&S.units[i].some(k=>U[k].f==='E'));if(co.length){const i=co[ri(0,co.length-1)];const j=S.units[i].indexOf('port')>=0?S.units[i].indexOf('port'):S.units[i].findIndex(k=>U[k].f==='E');const k=S.units[i].splice(j,1)[0];if(k==='factory'&&!S.units[i].includes('factory'))delete S.flv[i];S.disaster={k:'hurricane',msg:`🌀 A hurricane hit ${T[i].n} and destroyed your ${U[k].n}!`}}}
+ else if(r<.05){S.disaster={k:'drought',msg:'🏜️ Drought! Your factories made half the Gold this turn.'}}
+ else if(r<.075){const i=my[ri(0,my.length-1)];let lost='';if(used(i)>=SLOTS[sizeOf(i)]&&S.units[i].length){lost=S.units[i].pop();if(lost==='factory'&&!S.units[i].includes('factory'))delete S.flv[i]}S.flood={t:i,turn:S.turn+1};S.disaster={k:'flood',msg:`🌊 Flood in ${T[i].n}! Nothing can be placed there next turn${lost?` and your ${U[lost].n} was washed away`:''}.`}}
+ else if(r<.1){S.happy+=2;S.people=(S.people||0)+3;S.disaster={k:'harvest',msg:'🌾 Good harvest! +2 Happy and +3 People.'}}}
+const flooded=i=>!!S.flood&&S.flood.t===i&&S.flood.turn===S.turn;
+
+// ---------- forecast ----------
+function forecastHTML(){wxInit();const near=new Set();for(const i of myT()){near.add(i);for(const n of T[i].nb)near.add(n)}
+ const list=(w)=>Object.entries(w).map(([i,k])=>[+i,k]).filter(([i])=>near.has(i));
+ const row=([i,k])=>`<p>${WX[k][0]} <b>${esc(T[i].n)}</b> · ${WX[k][1]}<br><small style="opacity:.75">${WX[k][2]}.</small></p>`;
+ const a=list(S.wx),b=list(S.wxN);
+ return `<h2>Weather report 📺</h2><p>Now: <b>${isWinter()?'❄️ Winter':'☀️ Summer'}</b> · Next turn: <b>${isWinter()?'☀️ Summer':'❄️ Winter'}</b></p><p class="note">In winter, attacks into cold northern land are 25% weaker (40% in Canada). In the far south it's the other way around.</p>
+ <div class="sub">Near you now</div><div class="log">${a.map(row).join('')||'<p>Calm weather near you.</p>'}</div>
+ <div class="sub">Near you next turn</div><div class="log">${b.map(row).join('')||'<p>Calm weather expected.</p>'}</div>
+ <p class="note">Rare disasters can hit your land: 🌀 hurricanes on the coast, 🏜️ droughts, 🌊 floods, and sometimes a 🌾 good harvest.</p><button class="go" data-close style="width:100%;margin-top:12px">Close</button>`}
+$('#wxBtn').onclick=()=>{if(S&&!S.over)showModal(forecastHTML())};
+function wxTokens(sc){wxInit();return Object.entries(S.wx).map(([i,k])=>{const c=T[+i];return `<text x="${c.x}" y="${c.y-9*sc}" font-size="${13*sc}" text-anchor="middle" pointer-events="none" opacity=".9">${WX[k][0]}</text>`}).join('')}
+
+// ---------- invade from your City in another nation ----------
+function cityInvadeHTML(i){const me=S.abroad.find(e=>e.t===i&&e.o===S.me&&e.k==='city');if(!me)return '';const p=S.people||0,lost=Math.ceil(p*.34),go=p-lost;
+ return `<div class="sub">🏙 Invade from your City</div><p class="note">Your People here rise up and attack ${esc(T[i].n)} from inside. But 34% of your People (${lost}) revolt first and form a new country that is ${esc(nm(S.owner[i]))}'s satellite, taking some of your land. ${go} People would attack with ${go} power.${isWar(S.me,S.owner[i])?'':' This starts a war.'}</p><button class="red" data-cinv ${go<1?'disabled':''} style="width:100%;margin-bottom:10px">Invade with ${go} People</button>`}
+function revoltFor(enemy,lostPpl){const my=myT().filter(i=>i!==capital());if(!my.length)return null;
+ const near=my.map(i=>({i,d:Math.min(...tOf(enemy).concat(S.owner.map((o,j)=>o===enemy?j:-1).filter(j=>j>=0)).slice(0,60).map(j=>Math.hypot(T[i].x-T[j].x,T[i].y-T[j].y)))})).sort((a,b)=>a.d-b.d);
+ const t=near[0].i,grp=[t];const n=Math.max(1,Math.min(3,Math.round(lostPpl/5)));for(const x of T[t].nb){if(grp.length>=n)break;if(mine(x)&&x!==capital())grp.push(x)}
+ const name=rebelName(T[t].n);const idx=NAT.length;NAT.push({n:name,cap:t,flag:procFlag(name),rebel:1});NN=NAT.length;
+ S.master.push(enemy);S.subj.push('satellite');const a=5+grp.length*2;S.army.push(a);S.army0.push(a);S.quiet[idx]=0;
+ for(const g of grp){S.owner[g]=idx;S.flips[g]++;S.units[g]=[];S.def[g]=Math.max(S.def[g]||0,2+ri(0,2))}
+ S.war.add(idx);$('#flagdefs').insertAdjacentHTML('beforeend',flagPat(idx));S.newFlags=S.newFlags||[];S.newFlags.push(idx);return {idx,grp}}
+function invadeCity(i){const o=S.owner[i];if(o<0||o===S.me)return;const p=S.people||0,lost=Math.ceil(p*.34),go=p-lost;if(go<1)return;
+ S.people=0;const rv=revoltFor(o,lost);const dec=provoke(i);
+ const atk=wxAtk(i,i,go);const r=fight(i,atk);if(r.res==='w')placeLeft(i,r.diff);
+ news(`🏙 ${go} People rose up from your City in ${T[i].n}: ${r.res==='w'?'you took it!':r.res==='s'?'stalemate.':'they were beaten.'} ${lost} People revolted${rv?` and formed ${nm(rv.idx)}, a satellite of ${nm(o)}`:''}.`);
+ showModal(`<h2>${{w:'The City rises!',s:'Stalemate',l:'The uprising failed'}[r.res]}</h2><p>${go} People from your City attacked <b>${esc(T[i].n)}</b>.</p><div class="math"><span>${atk}</span> − <span>${r.def}</span> = <span class="${r.res}">${r.diff}</span></div>
+  <p style="color:#ffb3a3">${lost} of your People revolted${rv?` and took ${rv.grp.map(g=>esc(T[g].n)).join(', ')}. They are now <b>${esc(nm(rv.idx))}</b>, a satellite of ${esc(nm(o))}, at war with you.`:'.'}</p>
+  ${dec.length?`<p style="color:#ffb3a3"><b>${dec.slice(0,8).map(x=>esc(nm(x))).join(', ')}</b> declared war on you!</p>`:''}${rv?`<p style="display:flex;align-items:center;gap:10px">${flagIcon(rv.idx,36)} <b>${esc(nm(rv.idx))}</b></p>`:''}
+  <p>Happiness ${fmt(r.mod)} → <b>${S.happy}</b></p><button class="go" data-close data-after="1" style="width:100%">OK</button>`);
+ if(rv)S.newFlags=S.newFlags.filter(x=>x!==rv.idx);
+ for(const p of $('#countries').children)p._f=null;afterAction();paint()}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||!b.hasAttribute('data-cinv'))return;e.stopPropagation();S.acted=true;invadeCity(S.sel)},true);
 
 // ================= v3.4: tribute, random wars, unrest, new countries, mayor mode =================
 function subjTribute(){const cnt={};for(const i of myPuppetT()){const o=S.owner[i];cnt[o]=(cnt[o]||0)+1}
