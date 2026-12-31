@@ -1,2 +1,1 @@
-v3.9 (2026-12-31): factories in other nations, dependence, player diplomacy inbox, surrender
-Cache wargame-v3.12
+v3.10 (2026-12-31): dependence levels 20-100%, City/Propaganda/Military Base abroad, half flag
