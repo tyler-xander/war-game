@@ -1,1 +1,1 @@
-v3.10 (2026-12-31): dependence levels 20-100%, City/Propaganda/Military Base abroad, half flag
+v3.11 (2026-12-31): Wall removed (old Walls become Defend)

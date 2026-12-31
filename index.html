@@ -370,7 +370,6 @@ const U={
  plane:{n:'Bombing Plane',s:'Plane',c:3,p:2,f:'M',mob:1,x:'Bombs enemy land up to 3 away. Paratroopers: can attack land with no coast up to 4 away.'},
  ship:{n:'Battleship',s:'Ship',c:8,p:3,f:'M',mob:1,x:'Put it on land by the sea. That land can attack ANY enemy land that touches the sea.'},
  def:{n:'Defender',s:'Defend',c:1,p:2,dp:1,f:'M'},
- wall:{n:'Wall',s:'Wall',c:9,dp:4,f:'M'},
  city:{n:'City',s:'City',c:10,f:'E',x:'Grows +1 Person every turn. Trade People for cash or use 15 to build a Factory.'},
  factory:{n:'Factory',s:'Factory',c:10,f:'E',x:'Makes 10 Gold a turn. Upgrade for 10 Gold (+2), up to level 5.'},
  house:{n:'Recruitment House',s:'Recruit',c:5,f:'E',x:'Turns 30% of positive Happiness into free Infantry each turn.'},
@@ -378,7 +377,7 @@ const U={
  base:{n:'Military Base',s:'Base',c:10,f:'E',x:'Built in another nation. Station up to 3 troops there and attack from it.'},
  prop:{n:'Propaganda Post',s:'Propag.',c:7,f:'E',x:'+2 Happiness every turn.'}
 };
-const ORDER=['inf','shock','tank','panzer','plane','ship','def','wall','city','factory','house','prop'];
+const ORDER=['inf','shock','tank','panzer','plane','ship','def','city','factory','house','prop'];
 function glyph(k,col){
  const tx=n=>`<text x="10" y="15" font-size="14" font-weight="800" text-anchor="middle" font-family="Saira Condensed,Inter" fill="${col}">${n}</text>`;
  return {inf:tx(1),shock:tx(2),panzer:tx(3),
@@ -386,7 +385,6 @@ function glyph(k,col){
   plane:`<path d="M8.4 3.5h3.2v5h5v3.2h-5v5H8.4v-5h-5V8.5h5z" fill="${col}"/>`,
   ship:`<path d="M2.5 11.5h15l-2.5 4.5H5z" fill="${col}"/><rect x="7" y="8" width="6" height="3.5" fill="${col}"/><rect x="9.2" y="4" width="1.6" height="4" fill="${col}"/><rect x="12" y="9" width="5" height="1.2" fill="${col}"/>`,
   def:`<rect x="4.5" y="4.5" width="11" height="11" fill="${col}"/>`,
-  wall:`<rect x="3" y="8" width="14" height="4.5" fill="${col}"/>`,
   city:`<rect x="3" y="9" width="4" height="8" fill="${col}"/><rect x="8" y="4" width="4.5" height="13" fill="${col}"/><rect x="13.5" y="7" width="3.5" height="10" fill="${col}"/>`,
  port:`<circle cx="10" cy="5" r="2" fill="none" stroke="${col}" stroke-width="1.6"/><path d="M10 7V16M6.5 10H13.5M4.5 12.5Q5 16.5 10 16.5Q15 16.5 15.5 12.5" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`,
   base:`<path d="M10 3l2 4.2 4.6.5-3.4 3.1 1 4.5L10 13l-4.2 2.3 1-4.5-3.4-3.1 4.6-.5z" fill="${col}"/><rect x="4" y="16" width="12" height="1.8" fill="${col}"/>`,
@@ -802,7 +800,7 @@ $('#endBtn').onclick=()=>{
    else{S.happy+=MOD[sz].V+1;const j=S.units[nx].findIndex(k=>U[k].mob||k==='def');if(j>=0&&rnd()<.5)S.units[nx].splice(j,1);stop=T[nx].n;break}}
   if(path.length>1){offs++;S.arrows.push({p:path,col:'#ff5a3c'});ev.push(`${nm(f)} invaded: ${took.length?'took '+took.join(', '):'took nothing'}${stop?`; you held ${stop}`:''}.`)}}
  // enemy bombings
- for(const f of S.war){if(isHuman(f)||rnd()>.15)continue;const tg=myT().filter(i=>T[i].nb.some(n=>S.owner[n]===f));if(!tg.length)continue;const i=tg[ri(0,tg.length-1)];const j=S.units[i].findIndex(k=>k!=='wall');if(j<0)continue;const k=S.units[i].splice(j,1)[0];ev.push(`${nm(f)} bombed ${T[i].n}: you lost 1 ${U[k].n}.`)}
+ for(const f of S.war){if(isHuman(f)||rnd()>.15)continue;const tg=myT().filter(i=>T[i].nb.some(n=>S.owner[n]===f));if(!tg.length)continue;const i=tg[ri(0,tg.length-1)];const j=S.units[i].length?0:-1;if(j<0)continue;const k=S.units[i].splice(j,1)[0];ev.push(`${nm(f)} bombed ${T[i].n}: you lost 1 ${U[k].n}.`)}
  // your territories surrounded by enemies: 50/50 surrender or hold
  for(const i of myT()){if(i===capital())continue;const nb=T[i].nb;if(!nb.length||!nb.every(n=>{const o=S.owner[n];return o>=0&&o!==S.me&&isWar(S.me,o)}))continue;if(rnd()<.5){const f=S.owner[nb[0]];S.owner[i]=f;S.units[i]=[];S.flips[i]++;ev.push(`${T[i].n} was encircled by ${nm(f)} and surrendered!`)}else ev.push(`${T[i].n} is encircled but your troops hold on!`)}
  // AI wars
@@ -996,11 +994,11 @@ const half=v=>Math.round(v*2)/2;
 const paidFor=(k,i)=>U[k].c*(k==='factory'?(S.flv[i]||1):1);
 const refundOf=(k,i)=>half(paidFor(k,i)*REFUND);
 const portBack=Math.round(PORT_PEOPLE*REFUND); // a Port was paid in People, so it gives People back
-const isBuilding=k=>U[k].f==='E'||k==='wall';
+const isBuilding=k=>U[k].f==='E';
 function fixOld(s){ // older saves: People start at 0 and Trains become Cities
- const fix=o=>{if(!o)return;if(o.people==null)o.people=0;if(o.reserve&&o.reserve.train){o.reserve.city=(o.reserve.city||0)+o.reserve.train;delete o.reserve.train}};
+ const fix=o=>{if(!o)return;if(o.people==null)o.people=0;if(o.reserve&&o.reserve.train){o.reserve.city=(o.reserve.city||0)+o.reserve.train;delete o.reserve.train}if(o.reserve&&o.reserve.wall){o.reserve.def=(o.reserve.def||0)+o.reserve.wall;delete o.reserve.wall}};
  fix(s);if(s.mp)s.mp.ps.forEach(fix);
- if(s.units)s.units=s.units.map(us=>us.map(k=>k==='train'?'city':k));ffInit(s)}
+ if(s.units)s.units=s.units.map(us=>us.map(k=>k==='train'?'city':k==='wall'?'def':k));ffInit(s)}
 function tradePeople(n){n=Math.min(n|0,S.people||0);if(n<1)return null;
  S.people-=n;const cash=half(n*PERSON_CASH);S.usd=half(S.usd+cash);loseHappy(TRADE_HAPPY);S.acted=S.acted;
  news(`Labor trade: ${n} People for $${fm(cash)} (−${TRADE_HAPPY} Happy).`);refresh();drawTray();return `Traded ${n} People for $${fm(cash)}. Your people are unhappy (−${TRADE_HAPPY} Happy).`}
