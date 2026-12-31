@@ -373,11 +373,11 @@ const U={
  city:{n:'City',s:'City',c:10,f:'E',x:'Grows +1 Person every turn. Trade People for cash or use 15 to build a Factory.'},
  factory:{n:'Factory',s:'Factory',c:10,f:'E',x:'Makes 10 Gold a turn. Upgrade for 10 Gold (+2), up to level 5.'},
  house:{n:'Recruitment House',s:'Recruit',c:5,f:'E',x:'Turns 30% of positive Happiness into free Infantry each turn.'},
- port:{n:'Port',s:'Port',c:20,f:'E',x:'A factory on the coast. Makes 15 Gold a turn (1.5× a Factory). Built with 20 People.'},
+ port:{n:'Port',s:'Port',c:15,f:'E',x:'A factory on the coast. Makes 15 Gold a turn (1.5× a Factory). Costs 15, or 20 People. Coast only.'},
  base:{n:'Military Base',s:'Base',c:10,f:'E',x:'Built in another nation. Station up to 3 troops there and attack from it.'},
  prop:{n:'Propaganda Post',s:'Propag.',c:7,f:'E',x:'+2 Happiness every turn.'}
 };
-const ORDER=['inf','shock','tank','panzer','plane','ship','def','city','factory','house','prop'];
+const ORDER=['inf','shock','tank','panzer','plane','ship','def','port','city','factory','house','prop'];
 function glyph(k,col){
  const tx=n=>`<text x="10" y="15" font-size="14" font-weight="800" text-anchor="middle" font-family="Saira Condensed,Inter" fill="${col}">${n}</text>`;
  return {inf:tx(1),shock:tx(2),panzer:tx(3),
@@ -601,6 +601,7 @@ addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&drag)dEnd(false)});
 function hint(t){const h=$('#hint');h.textContent=t;h.style.display=t?'block':'none'}
 function drop(k,i,from){
  if(!mine(i)){toast("Can't place there",`${T[i].n} belongs to ${nm(S.owner[i])}. Drop it on one of your own territories (bright blue).`);paint();return}
+ if(k==='port'&&!T[i].co){toast('Ports need the sea',`${T[i].n} has no coast. Put your Port on land that touches the sea.`);paint();return}
  if(k==='ship'&&!T[i].co){toast('Ships need the sea',`${T[i].n} has no coast. Put your Battleship on land that touches the sea.`);paint();return}
  const full=used(i)>=SLOTS[sizeOf(i)];
  if(from==='build'){if(S.gold+S.usd<U[k].c){toast('Not enough money',`${U[k].n} costs ${U[k].c}. You have ${S.gold} Gold and $${fm(S.usd)}.`);paint();return}
@@ -983,7 +984,7 @@ function checkHappy(){
  if(S.happy<=-30&&!S.over){S.over=true;setTimeout(()=>showModal(`<h2>Overthrown</h2><p>Happiness fell to ${S.happy}. Your government collapsed. Game over.</p><button class="go" data-new style="width:100%">New game</button>`),60)}
 }
 function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.goalDone=true;setTimeout(()=>showModal(`<h2>Goal reached!</h2><p>You control ${pct.toFixed(1)}% of the world (puppets count). Your goal was ${S.goal}%.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
-window.__wg=()=>({S,T,NAT,sources,select});
+window.__wg=()=>({S,T,NAT,sources,select,drop});
 // first drawSetup() runs at the end of extra.js
 
 // ================= v3.7: People, labor trades, demolish and scrap =================
@@ -1009,18 +1010,18 @@ function laborPort(i){if(!mine(i)||!T[i].co||(S.people||0)<PORT_PEOPLE||used(i)>
  S.people-=PORT_PEOPLE;S.units[i].push('port');loseHappy(TRADE_HAPPY);
  news(`Labor trade: ${PORT_PEOPLE} People built a Port in ${T[i].n}. It makes ${PORT_GOLD} Gold a turn (−${TRADE_HAPPY} Happy).`);refresh();drawTray();return true}
 function scrap(i,k){const j=S.units[i].indexOf(k);if(j<0||!mine(i))return;
- if(k==='port'){S.units[i].splice(j,1);S.people=(S.people||0)+portBack;news(`Demolished Port in ${T[i].n}: +${portBack} People.`);refresh();drawTray();sheet();return}const cash=refundOf(k,i);S.units[i].splice(j,1);
+const cash=refundOf(k,i);S.units[i].splice(j,1);
  if(k==='factory'&&!S.units[i].includes('factory'))delete S.flv[i];S.usd=half(S.usd+cash);
  news(`${isBuilding(k)?'Demolished':'Scrapped'} ${U[k].n} in ${T[i].n}: +$${fm(cash)}.`);refresh();drawTray();sheet()}
 const tradeBtns=(src)=>{const p=S.people||0;return [1,10,p].filter((n,j,a)=>n>0&&n<=p&&a.indexOf(n)===j).map(n=>`<button data-trade="${n}" data-tsrc="${src}">Trade ${n===p&&n>10?'all '+n:n} (+$${fm(half(n*PERSON_CASH))})</button>`).join('')};
 function laborShopHTML(){const p=S.people||0;return `<div class="sub">Labor trade</div><p>You have <b>${p}</b> People. Each one trades for <b>$0.5</b>. Every trade costs <b>−${TRADE_HAPPY} Happy</b>.</p>
- ${p?`<div class="row" style="margin-bottom:8px"><input id="tradeN" type="number" min="1" max="${p}" value="${Math.min(p,10)}" aria-label="People to trade" style="flex:1;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-tradein style="flex:1">Trade</button></div><div class="chips" style="margin-bottom:12px">${tradeBtns('shop')}</div>`:'<p class="note">Build Cities to grow People.</p>'}<p class="note">Tap your land to build a Factory with ${FACTORY_PEOPLE} People, or a ⚓ Port on the coast with ${PORT_PEOPLE} People (${PORT_GOLD} Gold a turn).</p>`}
+ ${p?`<div class="row" style="margin-bottom:8px"><input id="tradeN" type="number" min="1" max="${p}" value="${Math.min(p,10)}" aria-label="People to trade" style="flex:1;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-tradein style="flex:1">Trade</button></div><div class="chips" style="margin-bottom:12px">${tradeBtns('shop')}</div>`:'<p class="note">Build Cities to grow People.</p>'}<p class="note">Tap your land to build a Factory with ${FACTORY_PEOPLE} People, or a ⚓ Port on the coast with ${PORT_PEOPLE} People (or buy a Port below for 15).</p>`}
 function laborSheetHTML(i){const p=S.people||0;let h='';const us=S.units[i];
  if(us.includes('city'))h+=`<div class="sub">City · ${p} People</div><p class="note">Each City grows +1 Person a turn. Trades cost −${TRADE_HAPPY} Happy.</p>${p?`<div class="chips" style="margin-bottom:8px">${tradeBtns('sheet')}</div>`:''}`;
  if(!us.includes('factory')&&used(i)<SLOTS[sizeOf(i)])h+=`<button data-lfac ${p<FACTORY_PEOPLE?'disabled':''} style="width:100%;margin-bottom:8px">Build Factory with ${FACTORY_PEOPLE} People (−${TRADE_HAPPY} Happy)${p<FACTORY_PEOPLE?` · you have ${p}`:''}</button>`;
  if(T[i].co&&used(i)<SLOTS[sizeOf(i)])h+=`<button data-lport ${p<PORT_PEOPLE?'disabled':''} style="width:100%;margin-bottom:8px">Build Port with ${PORT_PEOPLE} People (+${PORT_GOLD} Gold a turn, −${TRADE_HAPPY} Happy)${p<PORT_PEOPLE?` · you have ${p}`:''}</button>`;
  if(us.includes('port'))h+=`<p class="note">⚓ Port: makes ${PORT_GOLD} Gold a turn${S.focus==='M'?' (80% under Military)':''}.</p>`;
- const kinds=[...new Set(us)];if(kinds.length){h+=`<div class="sub">Demolish or scrap (75% back)</div><div class="chips" style="margin-bottom:10px">${kinds.map(k=>`<button data-scrap="${k}" class="${isBuilding(k)?'':'red'}">${isBuilding(k)?'Demolish':'Scrap'} ${U[k].n} (+${k==='port'?portBack+' People':'$'+fm(refundOf(k,i))})</button>`).join('')}</div>`}
+ const kinds=[...new Set(us)];if(kinds.length){h+=`<div class="sub">Demolish or scrap (75% back)</div><div class="chips" style="margin-bottom:10px">${kinds.map(k=>`<button data-scrap="${k}" class="${isBuilding(k)?'':'red'}">${isBuilding(k)?'Demolish':'Scrap'} ${U[k].n} (+$${fm(refundOf(k,i))})</button>`).join('')}</div>`}
  return h}
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const i=S.sel;
  if(b.dataset.trade!=null){tradePeople(+b.dataset.trade);sheet()}
