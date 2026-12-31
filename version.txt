@@ -1,1 +1,1 @@
-v3.7 (2026-12-30): Cities, People, labor trades, demolish and scrap
+v3.8 (2026-12-31): Port (coastal factory, 20 People, 15 Gold a turn)
