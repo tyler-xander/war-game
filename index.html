@@ -644,12 +644,13 @@ function sheet(){
   if(neu)h+='<span class="badge">Neutral</span>';else{h+=`<span class="badge" style="border-color:${baseCol(o)}">${esc(nm(o))}</span>`;if(S.master[o]>=0)h+=`<span class="badge">${SUBJ[subjOf(o)].n} of ${esc(nm(S.master[o]))}</span>`;if(blocOf(top(o)))h+=`<span class="badge">${esc(blocOf(top(o)))}</span>`;h+=al?'<span class="badge me">Ally</span>':war?'<span class="badge hot">At war</span>':'<span class="badge">At peace</span>'}
   if(st)h+='<span class="badge g">Stalemate · win by 4+</span>';
   h+=`</div>`;
+  h+=foreignSheetHTML(i);
   if(al){h+=`<p class="note">${esc(nm(o))} is on your side. Allies and puppets don't fight each other.</p>`}
   else{
    h+=`<p class="note">Troops: <b>${S.seen&&S.seen[i]===S.turn?'about '+S.def[i]+' (spotted by bombers)':'hidden'}</b>. Win: Happy ${fmt(MOD[sz].V)} · Tie: ${fmt(MOD[sz].S)} · Lose: ${fmt(MOD[sz].L)}</p>`;
    h+=warnText(o);
    const src=sources(i);
-   if(!src.length)h+=`<p class="note">To attack you need a bordering territory with troops, or a Train within 4 provinces.</p>`;
+   if(!src.length)h+=`<p class="note">To attack you need a bordering territory with troops, a Battleship on the coast, or a Plane nearby.</p>`;
    else{if(S.src==null||!src.includes(S.src))S.src=src[0];
     h+=`<div class="sub">Attack from</div><div class="chips">${src.map(s=>`<button data-src="${s}" class="${S.src===s?'sel':''}">${esc(T[s].n)} · ${power(s)}${T[s].nb.includes(i)?'':S.units[s].includes('ship')&&T[i].co&&T[s].co?' (ship)':' (paratroopers)'}</button>`).join('')}</div>`;
     if(st)h+=`<div class="sub"><label for="draft">Draft population: ${S.draft}% (+${S.draft/15*3} power, −${S.draft/15} Happy)</label></div><input id="draft" type="range" min="0" max="85" step="15" value="${S.draft}" style="margin-bottom:10px">`;
@@ -775,12 +776,12 @@ $('#endBtn').onclick=()=>{
  if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};
  let g=0,vol=0,pp=0;
  for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=10+2*((S.flv[i]||1)-1);if(k==='port')g+=PORT_GOLD;if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
- g=Math.round(g*(S.focus==='M'?.8:1));const pg=subjTribute();
+ g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
  S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -822,6 +823,7 @@ $('#endBtn').onclick=()=>{
 // after a modal closes: history choice, puppet choice, then the public's question
 function afterModal(){
  if(S.over)return;if(S.mayor){mayorAfter();return}
+ if(inbox())return;
  if(S.pendingJoin&&S.pendingJoin.length){const e=S.pendingJoin.shift();showModal(`<h2>History calls</h2><p>${esc(e.msg||'Your allies are going to war.')}</p><p>In real history, ${esc(nm(S.me))} went to war with <b>${e.vs.map(esc).join(', ')}</b> now. What do you do?</p><div class="row"><button class="red" data-join="${TH.events.indexOf(e)}" style="flex:1">Go to war</button><button data-close data-after="1" style="flex:1">Stay out</button></div>`);return}
  if(puppetPrompt())return;
  if(S.demand){const q=S.demand;S.demand=null;S.pendDemand=q;showModal(`<h2>${esc(nm(q.m))} demands</h2><p>Your master wants <b>${q.gold} Gold</b>${S.gold<q.gold?` (you don't have it, so they'll take ${q.inf} Infantry instead)`:''}.</p><p class="note">Refusing makes your people happy, but your master may take a state as punishment.</p><div class="row"><button class="go" data-paydemand style="flex:1">Obey</button><button class="red" data-refusedemand style="flex:1">Refuse</button></div>`);return}
@@ -918,11 +920,12 @@ function diplo(msg){
  showModal(`<h2>Diplomacy</h2>${msg?`<p id="shopMsg">${esc(msg)}</p>`:''}
  ${myM>=0?`<div class="sub" style="color:var(--gold)">You are a ${SUBJ[subjOf(S.me)].n.toLowerCase()}</div><p>You are a <b>${SUBJ[subjOf(S.me)].n.toLowerCase()}</b> of ${esc(nm(myM))}. ${subjOf(S.me)==='puppet'?'They take one of your states every turn, keep half your Gold and your people get unhappier.':subjOf(S.me)==='vassal'?'They take one of your territories every turn, keep about a third of your Gold and drag you into their wars.':'They keep a fifth of your Gold and drag you into their wars.'} You can't make your own alliances or peace with their enemies.</p><div class="row" style="margin-bottom:10px"><button class="red" data-revolt style="flex:1"${S.revoltTurn===S.turn?' disabled':''}>${S.revoltTurn===S.turn?'You already tried this turn':'Revolt for freedom!'}</button></div>`:''}
  <div class="sub">Your alliance</div>${b?`<p><b>${esc(b)}</b>: ${[...S.blocs[b]].filter(x=>x!==S.me).map(x=>esc(nm(x))).join(', ')||'just you'}</p>${amSub?'<p class="note">Your master decides your alliance.</p>':`<div class="row" style="margin-bottom:10px"><button data-leave style="flex:1">Leave the ${esc(b)}</button></div>`}`:`<p>You're not in an alliance.</p>${amSub?'':`<div class="row" style="margin-bottom:10px"><label for="anm" class="note" style="width:100%;margin:0">New alliance name</label><input id="anm" value="${esc(S.myAlliance||'Lyon Pact')}" style="flex:2;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-create style="flex:1">Create</button></div>`}`}
- ${b&&nbN.length?`<div class="sub">Invite a neighbour</div><div class="chips">${nbN.map(c=>`<button data-inv="${c}">${esc(nm(c))}</button>`).join('')}</div>`:''}
- ${!b&&!amSub&&others.length?`<div class="sub">Ask to join</div><div class="chips">${others.map(k=>`<button data-joinb="${esc(k)}">${esc(k)} (${S.blocs[k].size})</button>`).join('')}</div>`:''}
+ ${b&&nbN.length?`<div class="sub">Invite a neighbour</div><div class="chips">${nbN.map(c=>`<button data-inv="${c}" ${tried('inv'+dk(S.me,c))?'disabled':''}>${esc(nm(c))}${tried('inv'+dk(S.me,c))?' · next turn':''}</button>`).join('')}</div>`:''}
+ ${!b&&!amSub&&others.length?`<div class="sub">Ask to join</div><div class="chips">${others.map(k=>`<button data-joinb="${esc(k)}" ${tried('join'+S.me+'_'+k)?'disabled':''}>${esc(k)} (${S.blocs[k].size})${tried('join'+S.me+'_'+k)?' · next turn':''}</button>`).join('')}</div>`:''}
  <div class="sub">Your puppets, vassals and satellites</div>${pups.length?`<div class="log">${pups.map(c=>`<p><b>${esc(nm(c))}</b> · ${SUBJ[subjOf(c)].n} <button data-release="${c}" style="float:right;padding:2px 8px">Set free</button>${(()=>{const nx=TIGHT[subjOf(c)];return `<button data-tight="${c}" ${S.gold+S.usd<nx[1]?'disabled':''} style="float:right;padding:2px 8px;margin-right:6px">${nx[2]} (${nx[1]})</button>`})()}${subjOf(c)==='vassal'?`<button data-keep="${c}" style="float:right;padding:2px 8px;margin-right:6px">${S.keep.has(c)?'Take land again':'Let them keep land'}</button><br><small style="opacity:.75">${S.keep.has(c)?'They keep their land.':'They give you a territory every turn.'}</small>`:''}</p>`).join('')}</div>`:'<p>None yet. Capture an enemy capital to get one.</p>'}
  ${beaten.length?`<div class="chips">${beaten.map(c=>`<button data-demand="${c}">Demand ${esc(nm(c))} surrender</button>`).join('')}</div>`:''}
- <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-peace="${x}" style="float:right;padding:2px 8px">🕊 Make peace</button>`}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
+ ${foreignDiploHTML()}
+ <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-peace="${x}" style="float:right;padding:2px 8px">🕊 Make peace</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
  <div class="sub">Other wars</div><div class="log">${S.aiw.filter(([x,y])=>S.owner.includes(x)&&S.owner.includes(y)).slice(0,14).map(([x,y])=>`<p>${esc(nm(x))} vs ${esc(nm(y))}${warName(x,y)?` <i>${esc(warName(x,y))}</i>`:''}</p>`).join('')||'<p>None</p>'}</div>
  <button class="go" data-close style="width:100%;margin-top:12px">Close</button>`)}
 $('#flagBtn').onclick=()=>{flagMode=!flagMode;try{localStorage.setItem('wgFlags',flagMode?'1':'0')}catch(e){}if(S)paint()};
@@ -946,8 +949,8 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');
  else if(b.hasAttribute('data-new')){closeModal();S=null;$('#game').classList.remove('on','mayor');$('#setup').classList.add('on');drawSetup()}
  else if(d.buy){const k=d.buy,n=+d.n,c=U[k].c*n;if(S.gold+S.usd<c)return;pay(c);S.reserve[k]=(S.reserve[k]||0)+n;news(`Bought ${n} ${U[k].n} for ${c}.`);refresh();drawTray();const y=$('#modal').scrollTop;$('#modal').innerHTML=shopHTML(`Bought ${n>1?n+' '+({inf:'Infantry',factory:'Factories'}[k]||U[k].n+'s'):U[k].n}! You have ${S.reserve[k]} in your Reserve.`);$('#modal').scrollTop=y}
  else if(b.hasAttribute('data-place')){closeModal();S.tab='res';arm(null);drawTray();hint('Drag from your Reserve onto your land');setTimeout(()=>{if(!drag&&!armed&&!S.plan)hint('')},2500)}
- else if(d.subj!=null){const c=+d.c;if(S.demanding===c){S.demanding=null;const odds={puppet:.55,vassal:.7,satellite:.85}[d.subj];if(rnd()<odds){makePuppet(c,d.subj);diplo(`${nm(c)} gave up and became your ${d.subj}!`)}else diplo(`${nm(c)} refused. Take more of their land and try again.`)}else{makePuppet(c,d.subj);closeModal(true)}refresh();sheet()}
- else if(d.peace!=null){const c=+d.peace;S.peaceTry[c]=S.turn;S.acted=true;const theirsLost=tOf(c).filter(i=>S.owner[i]===S.me).length,mineLost=myHomeLost(c);
+ else if(d.subj!=null){const c=+d.c;if(S.demanding===c&&isHuman(c)){S.demanding=null;ffInit();offer('sdemand',c,{kind:d.subj});news(`You demanded that ${nm(c)} become your ${d.subj}.`);diplo(`Demand sent. ${nm(c)} will answer on their turn.`);return}if(S.demanding===c){S.demanding=null;const odds={puppet:.55,vassal:.7,satellite:.85}[d.subj];if(rnd()<odds){makePuppet(c,d.subj);diplo(`${nm(c)} gave up and became your ${d.subj}!`)}else diplo(`${nm(c)} refused. Take more of their land and try again.`)}else{makePuppet(c,d.subj);closeModal(true)}refresh();sheet()}
+ else if(d.peace!=null){const c=+d.peace;S.peaceTry[c]=S.turn;S.acted=true;if(isHuman(c)){ffInit();offer('peace',c);news(`You offered peace to ${nm(c)}.`);diplo(`Peace offer sent. ${nm(c)} will answer on their turn.`);return}const theirsLost=tOf(c).filter(i=>S.owner[i]===S.me).length,mineLost=myHomeLost(c);
   const myArmy=myT().reduce((s,i)=>s+power(i),0)+(S.reserve.inf||0),their=S.army[top(c)]||5;let ch=.3+.12*(theirsLost-mineLost)+(myArmy>their*.5?.15:-.1);ch=Math.max(.05,Math.min(.9,ch));
   if(rnd()<ch){S.war.delete(c);for(let p=0;p<NN;p++)if(S.master[p]===c)S.war.delete(p);S.happy+=2;news(`You made peace with ${nm(c)}.`);diplo(`🕊 ${nm(c)} agreed to peace! The war is over and everyone keeps the land they hold now (+2 Happy).`)}
   else diplo(`${nm(c)} refused peace this time (chance was ${Math.round(ch*100)}%). Win more battles, then try again next turn.`);refresh()}
@@ -965,8 +968,12 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');
  else if(b.hasAttribute('data-revolt')){closeModal();revolt()}
  else if(b.hasAttribute('data-leave')){const k=blocOf(S.me);S.blocs[k].delete(S.me);S.left=true;S.happy-=1;news(`You left the ${k}.`);refresh();diplo(`You left the ${k}. Your old allies won't protect you now (−1 Happy).`)}
  else if(b.hasAttribute('data-create')){const name=($('#anm').value||'').trim().slice(0,30)||'Lyon Pact';let k=name;while(S.blocs[k])k+='!';S.blocs[k]=new Set([S.me]);S.myAlliance=k;news(`You created the ${k}.`);diplo(`You created the ${k}! Now invite your neighbours.`)}
- else if(d.inv!=null){const c=+d.inv,k=blocOf(S.me);const inOther=blocOf(c);if(rnd()<(inOther?.15:.6)){if(inOther)S.blocs[inOther].delete(c);S.blocs[k].add(c);S.war.delete(c);news(`${nm(c)} joined the ${k}.`);diplo(`${nm(c)} said yes and joined the ${k}!`)}else diplo(`${nm(c)} said no${inOther?` (they're loyal to the ${inOther})`:''}.`);refresh()}
- else if(d.joinb!=null){const k=d.joinb;const enemy=[...S.blocs[k]].some(x=>isWar(S.me,x));if(!enemy&&rnd()<.5){S.blocs[k].add(S.me);news(`You joined the ${k}.`);diplo(`The ${k} accepted you!`)}else diplo(enemy?`The ${k} won't take you while you're at war with a member.`:`The ${k} said no this time. Try again later.`);refresh()}
+ else if(d.inv!=null){const c=+d.inv,k=blocOf(S.me);const inOther=blocOf(c);ffInit();S.tries['inv'+dk(S.me,c)]=S.turn;
+  if(isHuman(c)){offer('ally',c,{bloc:k});news(`You invited ${nm(c)} to the ${k}.`);diplo(`Invite sent. ${nm(c)} will answer on their turn.`);return}
+  if(rnd()<(inOther?.15:.6)){if(inOther)S.blocs[inOther].delete(c);S.blocs[k].add(c);S.war.delete(c);news(`${nm(c)} joined the ${k}.`);diplo(`${nm(c)} said yes and joined the ${k}!`)}else diplo(`${nm(c)} said no${inOther?` (they're loyal to the ${inOther})`:''}. Try again next turn.`);refresh()}
+ else if(d.joinb!=null){const k=d.joinb;const enemy=[...S.blocs[k]].some(x=>isWar(S.me,x));ffInit();S.tries['join'+S.me+'_'+k]=S.turn;
+  const hm=[...S.blocs[k]].find(x=>x!==S.me&&isHuman(x));if(hm!=null&&!enemy){offer('join',hm,{bloc:k});news(`You asked to join the ${k}.`);diplo(`Request sent. ${nm(hm)} will answer on their turn.`);return}
+  if(!enemy&&rnd()<.5){S.blocs[k].add(S.me);news(`You joined the ${k}.`);diplo(`The ${k} accepted you!`)}else diplo(enemy?`The ${k} won't take you while you're at war with a member.`:`The ${k} said no this time. Try again next turn.`);refresh()}
 });
 function checkHappy(){
  for(const [th,p] of [[-7,.2],[-20,.5]]){if(S.happy<=th&&!S.revolt[th]){S.revolt[th]=1;const cap=capital(),cc=T[cap];const list=myT().filter(i=>i!==cap).map(i=>({i,f:S.flips[i],d:Math.hypot(T[i].x-cc.x,T[i].y-cc.y),r:rnd()})).sort((a,b)=>b.f-a.f||b.d-a.d||a.r-b.r);
@@ -991,7 +998,7 @@ const isBuilding=k=>U[k].f==='E'||k==='wall';
 function fixOld(s){ // older saves: People start at 0 and Trains become Cities
  const fix=o=>{if(!o)return;if(o.people==null)o.people=0;if(o.reserve&&o.reserve.train){o.reserve.city=(o.reserve.city||0)+o.reserve.train;delete o.reserve.train}};
  fix(s);if(s.mp)s.mp.ps.forEach(fix);
- if(s.units)s.units=s.units.map(us=>us.map(k=>k==='train'?'city':k))}
+ if(s.units)s.units=s.units.map(us=>us.map(k=>k==='train'?'city':k));ffInit(s)}
 function tradePeople(n){n=Math.min(n|0,S.people||0);if(n<1)return null;
  S.people-=n;const cash=half(n*PERSON_CASH);S.usd=half(S.usd+cash);loseHappy(TRADE_HAPPY);S.acted=S.acted;
  news(`Labor trade: ${n} People for $${fm(cash)} (−${TRADE_HAPPY} Happy).`);refresh();drawTray();return `Traded ${n} People for $${fm(cash)}. Your people are unhappy (−${TRADE_HAPPY} Happy).`}
@@ -1023,6 +1030,119 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;
  const n=b.dataset.trade!=null?+b.dataset.trade:b.hasAttribute('data-tradein')?+(($('#tradeN')||{}).value||0):0;
  if(n>0){const msg=tradePeople(n)||'You need People to trade.';const y=$('#modal').scrollTop;$('#modal').innerHTML=shopHTML(msg);$('#modal').scrollTop=y}});
+
+// ================= v3.9: factories in other nations + player diplomacy inbox =================
+const FF_COST=10,FF_MINE=8,FF_HOST=2,DEP_STEP=7;
+function ffInit(s){s=s||S;if(!s)return;s.ffac=s.ffac||{};s.dep=s.dep||{};s.offers=s.offers||[];s.notes=s.notes||[];s.cb=s.cb||{};s.tries=s.tries||{};s.depAsk=s.depAsk||{}}
+// the state object of nation c if it's a human player (the current one is S itself)
+const pst=c=>c===S.me?S:(S.mp&&S.mp.list.includes(c)?S.mp.ps[S.mp.list.indexOf(c)]:null);
+function payBy(c,v){const o=pst(c);if(!o||o.gold+o.usd<v)return false;const g=Math.min(o.gold,v);o.gold-=g;o.usd=half(o.usd-(v-g));return true}
+const dk=(a,h)=>a+'_'+h;
+const ffList=()=>Object.keys(S.ffac).map(Number);
+const ffOf=(a,h)=>ffList().filter(t=>S.ffac[t]===a&&S.owner[t]===h);
+const ffMine=()=>ffList().filter(t=>S.ffac[t]===S.me);
+const ffHere=()=>ffList().filter(t=>S.owner[t]===S.me&&S.ffac[t]!==S.me);
+const tried=k=>!!S.tries&&S.tries[k]===S.turn;
+function offer(type,to,x){S.offers.push(Object.assign({type,from:S.me,to,turn:S.turn},x||{}))}
+function note(to,msg){if(isHuman(to))S.notes.push({to,msg})}
+const peaceBoth=(a,b)=>{const A=pst(a),B=pst(b);if(A)A.war.delete(b);if(B)B.war.delete(a)};
+// losing badly = they hold your capital, or a third of your home land
+const badly=c=>S.owner[NAT[S.me].cap]===c||myHomeLost(c)>=Math.max(1,Math.ceil(tOf(S.me).length/3));
+function becomeSubjectOf(m,kind){S.master[S.me]=m;S.subj[S.me]=kind;peaceBoth(S.me,m);const b=blocOf(S.me);if(b)S.blocs[b].delete(S.me)}
+
+// ---------- tapping another nation's land ----------
+function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return '';let h='';
+ const inv=S.ffac[i];
+ if(inv!=null){h+=`<div class="sub">🏭 Foreign factory</div><p class="note">Built by <b>${esc(nm(inv))}</b>. ${inv===S.me?`It makes you ${FF_MINE} Gold a turn (${esc(nm(o))} gets ${FF_HOST}). ${esc(nm(o))} is <b>${S.dep[dk(S.me,o)]||0}%</b> dependent on you.`:`${esc(nm(o))} is ${S.dep[dk(inv,o)]||0}% dependent on them.`}</p>`;return h}
+ if(isWar(S.me,o))return '';
+ const full=used(i)>=SLOTS[sizeOf(i)],k='ff'+dk(S.me,o),money=S.gold+S.usd;
+ h+=`<div class="sub">🏭 Build a factory here</div><p class="note">You pay ${FF_COST}. You get ${FF_MINE} Gold a turn and ${esc(nm(o))} gets ${FF_HOST}. Each factory makes them ${DEP_STEP}% more dependent on you every turn. At 100% they must become your satellite or give you the land.${isHuman(o)?' They are a player, so they answer on their turn.':''}</p>`;
+ h+=full?`<p class="note">No free slot here.</p>`:tried(k)?`<p class="note">${esc(nm(o))} said no. Try again next turn.</p>`:`<button data-ffoffer ${money<FF_COST?'disabled':''} style="width:100%;margin-bottom:10px">Offer to build a Factory (${FF_COST})</button>`;
+ return h}
+function aiFactoryYes(o){if(S.master[o]===S.me)return 1;const size=S.owner.filter(x=>x===o).length;
+ return Math.max(.1,Math.min(.95,.45+(allies(o,S.me)?.3:0)+(size<=6?.15:0)-(size>40?.2:0)))}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||!b.hasAttribute('data-ffoffer'))return;e.stopPropagation();
+ ffInit();const i=S.sel,o=S.owner[i];if(o<0||o===S.me||S.ffac[i]!=null)return;S.acted=true;
+ if(isHuman(o)){offer('ff',o,{t:i});S.tries['ff'+dk(S.me,o)]=S.turn;news(`You asked ${nm(o)} to let you build a factory in ${T[i].n}.`);toast('Offer sent',`${nm(o)} is a player. They will answer at the start of their turn. You only pay if they say yes.`);return}
+ const ch=aiFactoryYes(o);
+ if(rnd()<ch){pay(FF_COST);S.ffac[i]=S.me;news(`🏭 ${nm(o)} let you build a factory in ${T[i].n}.`);toast('They said yes!',`${nm(o)} let you build a factory in ${T[i].n}. It makes you ${FF_MINE} Gold a turn, and they get more dependent on you every turn.`)}
+ else{S.tries['ff'+dk(S.me,o)]=S.turn;toast('They said no',`${nm(o)} doesn't want your factory right now (chance was ${Math.round(ch*100)}%). Try again next turn.`)}
+ refresh();sheet()},true);
+
+// ---------- each turn (runs when the investing player ends their turn) ----------
+const ffGold=()=>{ffInit();return FF_MINE*ffMine().length+FF_HOST*ffHere().length};
+function ffTurn(ev){ffInit();
+ for(const t of ffMine()){const o=S.owner[t];
+  if(o===S.me){delete S.ffac[t];if(used(t)<SLOTS[sizeOf(t)]){S.units[t].push('factory');S.flv[t]=S.flv[t]||1}}
+  else if(o<0)delete S.ffac[t]}
+ const hosts=[...new Set(ffMine().map(t=>S.owner[t]))];
+ for(const h of hosts){const fs=ffOf(S.me,h),key=dk(S.me,h);
+  if(isWar(S.me,h)){fs.forEach(t=>delete S.ffac[t]);S.dep[key]=0;ev.push(`🏭 You are at war with ${nm(h)}, so you lost your ${fs.length} factor${fs.length>1?'ies':'y'} there.`);continue}
+  if(S.master[h]===S.me)continue; // already your subject
+  const before=S.dep[key]||0;S.dep[key]=Math.min(100,before+DEP_STEP*fs.length);
+  if(!isHuman(h)){
+   if(S.dep[key]<100&&S.dep[key]>=30&&rnd()<.04){fs.forEach(t=>delete S.ffac[t]);S.dep[key]=0;S.cb[key]=1;ev.push(`😠 ${nm(h)} grabbed your ${fs.length} factor${fs.length>1?'ies':'y'}! You now have a free reason for war (see Diplomacy).`);continue}
+   if(S.dep[key]<100&&S.dep[key]>=30&&rnd()<.04){fs.forEach(t=>delete S.ffac[t]);S.usd=half(S.usd+FF_COST*fs.length);S.dep[key]=0;ev.push(`💵 ${nm(h)} bought back your factories for $${FF_COST*fs.length}.`);continue}
+   if(S.dep[key]>=100){
+    if(rnd()<.5&&S.master[h]<0){makePuppet(h,'satellite');S.dep[key]=0;ev.push(`🏭 ${nm(h)} depends on your factories so much that it became your satellite!`)}
+    else{fs.forEach(t=>{delete S.ffac[t];S.owner[t]=S.me;S.units[t]=['factory'];S.flv[t]=1;S.def[t]=0});S.dep[key]=0;ev.push(`🏭 ${nm(h)} gave you its land with your factories: ${fs.map(t=>T[t].n).join(', ')}.`)}}
+   else if(before<S.dep[key])ev.push(`🏭 ${nm(h)} is now ${S.dep[key]}% dependent on you.`)}
+  else{if(S.dep[key]>=100&&!S.depAsk[key]){S.depAsk[key]=1;offer('dep',h);ev.push(`🏭 ${nm(h)} is 100% dependent on you. They must choose on their turn: become your satellite or give you the land.`)}
+   else if(before<S.dep[key])ev.push(`🏭 ${nm(h)} is now ${S.dep[key]}% dependent on you.`)}}}
+
+// ---------- diplomacy panel ----------
+function foreignDiploHTML(){ffInit();let h='';
+ const hosts=[...new Set(ffMine().map(t=>S.owner[t]))];
+ if(hosts.length)h+=`<div class="sub">🏭 Your factories abroad</div><div class="log">${hosts.map(o=>`<p><b>${esc(nm(o))}</b> · ${ffOf(S.me,o).length} factor${ffOf(S.me,o).length>1?'ies':'y'} · ${S.dep[dk(S.me,o)]||0}% dependent</p>`).join('')}</div>`;
+ const invs=[...new Set(ffHere().map(t=>S.ffac[t]))];
+ if(invs.length)h+=`<div class="sub">🏭 Foreign factories in your land</div><div class="log">${invs.map(a=>{const n=ffOf(a,S.me).length;return `<p><b>${esc(nm(a))}</b> · ${n} factor${n>1?'ies':'y'} · you are ${S.dep[dk(a,S.me)]||0}% dependent<br><button data-ffbuy="${a}" ${S.gold+S.usd<FF_COST*n?'disabled':''} style="padding:2px 8px;margin-top:4px">Buy ${n>1?'them':'it'} (${FF_COST*n})</button> <button class="red" data-ffgrab="${a}" style="padding:2px 8px;margin-top:4px">Grab ${n>1?'them':'it'}</button><br><small style="opacity:.75">Grabbing is free and resets dependence, but gives ${esc(nm(a))} a free reason for war.</small></p>`}).join('')}</div>`;
+ const cbs=Object.keys(S.cb).filter(k=>S.cb[k]&&+k.split('_')[0]===S.me).map(k=>+k.split('_')[1]).filter(c=>S.owner.includes(c)&&!isWar(S.me,c));
+ if(cbs.length)h+=`<div class="chips">${cbs.map(c=>`<button class="red" data-cbwar="${c}">⚔ War on ${esc(nm(c))} (they took your factory)</button>`).join('')}</div><p class="note">A free reason for war: only they fight you, not their alliance, and your people back you (+1 Happy).</p>`;
+ return h}
+const SURR_ODDS={satellite:.45,vassal:.7,puppet:.9};
+$('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;ffInit();
+ if(d.ffbuy!=null){const a=+d.ffbuy,fs=ffOf(a,S.me),c=FF_COST*fs.length;if(!payBy(S.me,c))return;const A=pst(a);if(A)A.usd=half(A.usd+c);
+  fs.forEach(t=>{delete S.ffac[t];if(used(t)<SLOTS[sizeOf(t)]){S.units[t].push('factory');S.flv[t]=S.flv[t]||1}});const key=dk(a,S.me);S.dep[key]=0;delete S.depAsk[key];
+  news(`You bought ${nm(a)}'s factories in your land for ${c}.`);note(a,`${nm(S.me)} bought back your factories and paid you $${c}.`);refresh();drawTray();diplo(`The factories are yours now. You are free of ${nm(a)}.`)}
+ else if(d.ffgrab!=null){const a=+d.ffgrab,fs=ffOf(a,S.me);fs.forEach(t=>{delete S.ffac[t];if(used(t)<SLOTS[sizeOf(t)]){S.units[t].push('factory');S.flv[t]=S.flv[t]||1}});const key=dk(a,S.me);S.dep[key]=0;delete S.depAsk[key];S.cb[key]=1;
+  news(`You grabbed ${nm(a)}'s factories!`);note(a,`${nm(S.me)} grabbed your factories! You have a free reason for war (see Diplomacy).`);refresh();drawTray();diplo(`You grabbed the factories. ${nm(a)} is angry and may declare war.`)}
+ else if(d.cbwar!=null){const c=+d.cbwar;delete S.cb[dk(S.me,c)];S.happy+=1;S.acted=true;declare([c],' (they took your factory)');refresh();diplo(`You declared war on ${nm(c)}. Your people back you (+1 Happy).`)}
+ else if(d.surr0!=null){const c=+d.surr0;showModal(`<h2>Surrender to ${esc(nm(c))}?</h2><p>You are losing badly. Offer to stop the war by becoming their subject. A bigger offer is more likely to be accepted.</p><div style="display:flex;flex-direction:column;gap:8px">${['satellite','vassal','puppet'].map(k=>`<button data-surr="${k}" data-c="${c}"><b>${SUBJ[k].n}</b>${isHuman(c)?'':` · ${Math.round(SURR_ODDS[k]*100)}% chance`}</button>`).join('')}<button data-close>Keep fighting</button></div>`)}
+ else if(d.surr!=null){const c=+d.c,k=d.surr;S.tries['surr'+dk(S.me,c)]=S.turn;S.acted=true;
+  if(isHuman(c)){offer('soffer',c,{kind:k});news(`You offered to become ${nm(c)}'s ${k}.`);diplo(`Offer sent. ${nm(c)} will answer on their turn.`)}
+  else if(rnd()<SURR_ODDS[k]){becomeSubjectOf(c,k);news(`You surrendered and became ${nm(c)}'s ${k}.`);refresh();diplo(`${nm(c)} accepted. The war is over and you are now their ${k}.`)}
+  else diplo(`${nm(c)} refused your surrender. Try again next turn.`)}
+ else if(d.oyes!=null||d.ono!=null){answerOffer(d.oyes!=null,d.dep||null)}
+ else if(d.noteok!=null){closeModal(true)}
+});
+
+// ---------- the inbox: offers from other players, shown at the start of your turn ----------
+const OFFER_TXT={
+ peace:o=>[`${nm(o.from)} wants peace`,`${nm(o.from)} asks to end your war. Everyone keeps the land they hold now.`],
+ ally:o=>[`Join the ${o.bloc}?`,`${nm(o.from)} invites you to join the ${o.bloc}.`],
+ join:o=>[`${nm(o.from)} wants to join`,`${nm(o.from)} asks to join your alliance, the ${o.bloc}.`],
+ sdemand:o=>[`${nm(o.from)} demands surrender`,`${nm(o.from)} demands that you become their ${o.kind}.`],
+ soffer:o=>[`${nm(o.from)} offers to surrender`,`${nm(o.from)} is losing and offers to become your ${o.kind}. The war would end.`],
+ ff:o=>[`${nm(o.from)} wants to build a factory`,`${nm(o.from)} wants to build a factory in ${T[o.t].n}. You would get ${FF_HOST} Gold a turn, but you would grow ${DEP_STEP}% more dependent on them every turn. At 100% you must become their satellite or give them the land.`]};
+function inbox(){if(!S||!S.mp)return false;ffInit();
+ const ni=S.notes.findIndex(n=>n.to===S.me);
+ if(ni>=0){const n=S.notes.splice(ni,1)[0];showModal(`<h2>News from another player</h2><p>${esc(n.msg)}</p><button class="go" data-noteok style="width:100%">OK</button>`);return true}
+ const o=S.offers.find(x=>x.to===S.me);if(!o)return false;
+ if(o.type==='dep'){showModal(`<h2>You depend on ${esc(nm(o.from))}</h2><p>${esc(nm(o.from))}'s factories run your economy. You are 100% dependent. You must choose:</p><div style="display:flex;flex-direction:column;gap:8px"><button class="go" data-oyes data-dep="sat">Become ${esc(nm(o.from))}'s satellite</button><button data-oyes data-dep="give">Give them the factories and the land they are on (${ffOf(o.from,S.me).length})</button></div>`);return true}
+ const [h,p]=OFFER_TXT[o.type](o);showModal(`<h2>${esc(h)}</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(o.from,36)} <span>${esc(p)}</span></p><div class="row"><button class="go" data-oyes style="flex:1">Yes</button><button class="red" data-ono style="flex:1">No</button></div>`);return true}
+function answerOffer(yes,dep){const j=S.offers.findIndex(x=>x.to===S.me);if(j<0){closeModal(true);return}const o=S.offers.splice(j,1)[0],f=o.from,me=S.me;
+ let msg='';
+ if(o.type==='dep'){const key=dk(f,me);delete S.depAsk[key];S.dep[key]=0;
+  if(dep==='sat'){becomeSubjectOf(f,'satellite');msg=`${nm(me)} became your satellite because of your factories!`;news(`You became ${nm(f)}'s satellite.`)}
+  else{const fs=ffOf(f,me);fs.forEach(t=>{delete S.ffac[t];S.owner[t]=f;S.units[t]=['factory'];S.flv[t]=1;S.def[t]=0});msg=`${nm(me)} gave you ${fs.length} territor${fs.length>1?'ies':'y'} with your factories.`;news(`You gave ${nm(f)} the land with their factories.`)}}
+ else if(!yes){msg=`${nm(me)} said no to your ${({peace:'peace offer',ally:'alliance invite',join:'request to join',sdemand:'surrender demand',soffer:'surrender offer',ff:'factory offer'})[o.type]}.${o.type==='ally'||o.type==='join'?' You can try again next turn.':''}`;news(`You said no to ${nm(f)}.`)}
+ else if(o.type==='peace'){peaceBoth(me,f);S.happy+=2;msg=`${nm(me)} agreed to peace.`;news(`You made peace with ${nm(f)}.`)}
+ else if(o.type==='ally'){if(S.blocs[o.bloc]&&S.blocs[o.bloc].has(f)){for(const k in S.blocs)S.blocs[k].delete(me);S.blocs[o.bloc].add(me);peaceBoth(me,f);msg=`${nm(me)} joined the ${o.bloc}.`;news(`You joined the ${o.bloc}.`)}else msg=`${nm(me)} wanted to join, but the ${o.bloc} is gone.`}
+ else if(o.type==='join'){if(S.blocs[o.bloc]){for(const k in S.blocs)S.blocs[k].delete(f);S.blocs[o.bloc].add(f);peaceBoth(me,f);msg=`${nm(me)} let you into the ${o.bloc}.`;news(`${nm(f)} joined the ${o.bloc}.`)}}
+ else if(o.type==='sdemand'){becomeSubjectOf(f,o.kind);msg=`${nm(me)} surrendered and is now your ${o.kind}.`;news(`You became ${nm(f)}'s ${o.kind}.`)}
+ else if(o.type==='soffer'){S.master[f]=me;S.subj[f]=o.kind;peaceBoth(me,f);const b=blocOf(f);if(b)S.blocs[b].delete(f);msg=`${nm(me)} accepted. You are now their ${o.kind}.`;news(`${nm(f)} is now your ${o.kind}.`)}
+ else if(o.type==='ff'){const t=o.t;if(S.owner[t]===me&&S.ffac[t]==null&&payBy(f,FF_COST)){S.ffac[t]=f;msg=`${nm(me)} said yes. Your factory in ${T[t].n} is built.`;news(`${nm(f)} built a factory in ${T[t].n}.`)}else msg=`${nm(me)} said yes, but the factory in ${T[t].n} could not be built (no money or the land changed hands).`}
+ if(msg)note(f,msg);refresh();drawTray();sheet();paint();closeModal(true)}
 
 // ================= v3.4: tribute, random wars, unrest, new countries, mayor mode =================
 function subjTribute(){const cnt={};for(const i of myPuppetT()){const o=S.owner[i];cnt[o]=(cnt[o]||0)+1}

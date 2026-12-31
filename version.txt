@@ -1,1 +1,1 @@
-v3.8 (2026-12-31): Port (coastal factory, 20 People, 15 Gold a turn)
+v3.9 (2026-12-31): factories in other nations, dependence, player diplomacy inbox, surrender
