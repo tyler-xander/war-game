@@ -412,7 +412,7 @@ const baseCol=i=>i<0?'#4c5560':NAT[i].col||`hsl(${hue(i)} 58% ${40+(i%3)*5}%)`;
 const tOf=c=>{const a=[];for(let i=0;i<N;i++)if(T[i].c===c)a.push(i);return a};
 
 // ================= setup screen =================
-let S=null,theater='world',focus0='M',pick=null,players=1,mpPicks=[];
+let S=null,theater='world',focus0='M',pick=null,players=1,mpPicks=[],mpNames=[];
 function setupInfo(i){ // uses theater defaults (before S exists)
  const blocOfDef=c=>{for(const k in TH.blocs)if(TH.blocs[k].includes(NAT[c].n))return k;return null};
  const en=new Set();for(const [,A,B] of TH.wars){if(A.includes(NAT[i].n))B.forEach(x=>en.add(x));if(B.includes(NAT[i].n))A.forEach(x=>en.add(x))}
@@ -424,8 +424,8 @@ function drawSetup(){
  useTheater(theater);try{accBar()}catch(e){}
  $('#theaters').innerHTML=THS.map(t=>`<button class="card${theater===t[0]?' sel':''}" data-th="${t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('');
  $('#focuses').innerHTML=[['M','Military','Full unit power · factories 80%'],['E','Economy','Full factory output · units 70%']].map(f=>`<button class="card${focus0===f[0]?' sel':''}" data-fo="${f[0]}"><b>${f[1]}</b><small>${f[2]}</small></button>`).join('');
- $('#players').innerHTML=[1,2,3,4].map(n=>`<button class="card${players===n?' sel':''}" data-pl="${n}" style="flex:1;min-width:0"><b>${n}</b><small>${n===1?'just me':'players'}</small></button>`).join('');
- $('#natLab').textContent=players>1?`Player ${mpPicks.length+1}: pick your nation${mpPicks.length?' ('+mpPicks.map(nm).join(', ')+' taken)':''}`:'Your nation';
+ $('#players').style.flexWrap='wrap';$('#players').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<button class="card${players===n?' sel':''}" data-pl="${n}" style="flex:1 0 21%;min-width:0;padding:6px 4px"><b>${n}</b><small>${n===1?'just me':'players'}</small></button>`).join('');ppNameBox();
+ $('#natLab').textContent=players>1?`${ppTyped()}: pick your nation${mpPicks.length?' ('+mpPicks.map(nm).join(', ')+' taken)':''}`:'Your nation';
  const sv=hasSave();$('#contBtn').style.display=sv?'block':'none';if(sv)$('#contBtn').textContent=`Continue saved game (${sv.S.year.toFixed(1)}, ${({world:'World Map',real:'2027 Reality',ww1:'WWI',ww2:'WWII',cold:'Cold War'})[sv.th]||sv.th})`;
  const q=$('#nsearch').value.trim().toLowerCase();
  const neu=new Set(TH.neutral);
@@ -433,16 +433,16 @@ function drawSetup(){
  $('#nlist').innerHTML=list.map(i=>{const f=setupInfo(i),pc=tOf(i).length;const bits=[];if(neu.has(NAT[i].n))bits.push('Neutral');if(f.pup)bits.push(f.pupK+' of '+f.pup);if(f.bloc)bits.push(f.bloc);if(pc>1)bits.push(pc+(theater==='world'?' provinces':' territories'));
   const tag=f.enemies.length?`<small class="w">At war: ${esc(f.enemies.slice(0,3).join(', '))}${f.enemies.length>3?' +'+(f.enemies.length-3):''}</small>`:bits.length?`<small>${esc(bits.join(' · '))}</small>`:'';
   return `<button role="option" aria-selected="${pick===i}" class="${pick===i?'sel':''}" data-n="${i}"><span class="dot" style="background:${baseCol(i)}"></span>${esc(nm(i))}${tag}</button>`}).join('')||'<p class="note" style="padding:12px">No match</p>';
- $('#deploy').disabled=pick==null;$('#deploy').textContent=pick==null?'Pick a nation':(players>1&&mpPicks.length<players-1?`Player ${mpPicks.length+1} is ${nm(pick)} · next player`:'Deploy as '+nm(pick));
+ $('#deploy').disabled=pick==null;$('#deploy').textContent=pick==null?'Pick a nation':(players>1&&mpPicks.length<players-1?`${ppTyped()} is ${nm(pick)} · next player`:'Deploy as '+nm(pick));
 }
-$('#players').onclick=e=>{const b=e.target.closest('[data-pl]');if(b){players=+b.dataset.pl;mpPicks=[];pick=null;drawSetup()}};
+$('#players').onclick=e=>{const b=e.target.closest('[data-pl]');if(b){players=+b.dataset.pl;mpPicks=[];mpNames=[];pick=null;drawSetup()}};
 $('#contBtn').onclick=()=>loadGame();
 $('#theaters').onclick=e=>{const b=e.target.closest('[data-th]');if(!b||b.dataset.th===theater)return;theater=b.dataset.th;pick=null;mpPicks=[];$('#nsearch').value='';drawSetup()};
 $('#focuses').onclick=e=>{const b=e.target.closest('[data-fo]');if(b){focus0=b.dataset.fo;drawSetup()}};
 $('#nlist').onclick=e=>{const b=e.target.closest('[data-n]');if(b){pick=+b.dataset.n;drawSetup()}};
 $('#nsearch').oninput=drawSetup;
 $('#goal').oninput=e=>$('#goalOut').textContent=e.target.value+'%';
-$('#deploy').onclick=()=>{if(pick==null)return;if(players>1&&mpPicks.length<players-1){mpPicks.push(pick);pick=null;$('#nsearch').value='';drawSetup();window.scrollTo(0,0);return}const list=[...mpPicks,pick];mpPicks=[];pickMode(m=>{start(list[0],list);setMode(m)})};
+$('#deploy').onclick=()=>{if(pick==null)return;if(players>1){mpNames.push(ppTyped())}if(players>1&&mpPicks.length<players-1){mpPicks.push(pick);pick=null;$('#nsearch').value='';const pn=$('#pname');if(pn)pn.value='';drawSetup();window.scrollTo(0,0);return}const list=[...mpPicks,pick];mpPicks=[];pickMode(m=>{start(list[0],list);setMode(m)})};
 
 // ================= rules helpers =================
 const SLOTS={Small:3,Medium:5,Big:8};
@@ -502,7 +502,7 @@ function start(me,list){
  drawCountries();fit();home();refresh();drawTray();
  const wl=[...S.war];
  showModal(`<h2>${esc(TH.label)}</h2><p>It's ${S.year}. You lead <b>${esc(nm(me))}</b>${blocOf(me)?(/^[A-Z]+$/.test(blocOf(me))?' in ':' in the ')+esc(blocOf(me)):''}.</p>${S.master[me]>=0?`<p style="color:var(--gold)">You are a ${SUBJ[subjOf(me)].n.toLowerCase()} of ${esc(nm(S.master[me]))}. Life is harder: they take some of your Gold and drag you into their wars. You can try to revolt in Diplomacy.</p>`:''}${wl.length?`<p>You're at war with <b>${wl.slice(0,6).map(e=>esc(nm(e))).join(', ')}${wl.length>6?' and '+(wl.length-6)+' more':''}</b>.</p>`:'<p>You start at peace.</p>'}
- ${S.mp?`<p style="color:var(--me)"><b>Pass and play:</b> ${S.mp.list.map((c,j)=>`Player ${j+1} = ${esc(nm(c))}`).join(' · ')}. Player 1 goes first.</p>`:''}<p class="note">Tip: tap the arrow button on the map to draw a battle plan with your finger.</p><button class="go" data-close style="width:100%">To command</button>`);
+ ${S.mp?`<p style="color:var(--me)"><b>Pass and play:</b> ${esc(pName(0))} goes first.</p>${ppStandings()}`:''}<p class="note">Tip: tap the arrow button on the map to draw a battle plan with your finger.</p><button class="go" data-close style="width:100%">To command</button>`);
 }
 function addWar(a,b,name,silent){ // a,b nation ids (AI or player)
  if(a<0||b<0||a===b||allies(a,b))return false;
@@ -1908,20 +1908,19 @@ $('#mayor').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // ================= v3.5: pass-and-play multiplayer + saves =================
 const isHuman=c=>c===(S&&S.me)||!!(S&&S.mp&&S.mp.list.includes(c));
 const mpLast=()=>{const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k<=S.mp.cur};
-const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn','tech'];
+const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn','tech','snap'];
 function mpNext(){const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k}
-const mpNextName=()=>{const k=mpNext();return `Player ${k+1} (${nm(S.mp.list[k])})`};
+const mpNextName=()=>{const k=mpNext();return `${pName(k)} (${nm(S.mp.list[k])})`};
 function mpSave(k){const o={};for(const f of PF)o[f]=S[f];S.mp.ps[k]=o}
 function mpLoad(k){const o=S.mp.ps[k];for(const f of PF)S[f]=o[f];S.mp.cur=k;
  // wars between people go both ways
  S.mp.list.forEach((c,j)=>{if(j===k)return;const p=S.mp.ps[j];if(p.war.has(S.me))S.war.add(c);if(S.war.has(c))p.war.add(S.me)})}
-function mpPass(){mpSave(S.mp.cur);const k=mpNext();mpLoad(k);S.sel=null;sheet();refresh();drawTray();home();saveGame();
- showModal(`<h2>Player ${k+1}, your turn!</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(S.me,42)} <b>${esc(nm(S.me))}</b></p><p class="note">Hand the device to Player ${k+1}. Everyone else, no peeking!</p><button class="go" data-close data-after="1" style="width:100%">Start my turn</button>`)}
+function mpPass(){S.snap=myT();mpSave(S.mp.cur);const k=mpNext();mpLoad(k);S.sel=null;sheet();refresh();drawTray();home();saveGame();ppCover(k)}
 function mpOut(ev){const k=S.mp.cur;S.mp.out.push(k);const left=S.mp.list.map((c,j)=>j).filter(j=>!S.mp.out.includes(j));
- if(left.length<=1){S.over=true;if(NET)sendState();showModal(`<h2>${left.length?`Player ${left[0]+1} wins!`:'Game over'}</h2><p>${esc(nm(S.me))} lost its last territory.</p>${left.length?`<p>${flagIcon(S.mp.list[left[0]],42)} <b>${esc(nm(S.mp.list[left[0]]))}</b> is the last one standing!</p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
- showModal(`<h2>Player ${k+1} is out!</h2><p>${esc(nm(S.me))} lost its last territory.</p><div class="log">${ev.map(t=>`<p>${esc(t)}</p>`).join('')}</div><button class="go" data-mppass style="width:100%;margin-top:12px">Pass to ${esc(mpNextName())}</button>`)}
+ if(left.length<=1){S.over=true;if(NET)sendState();showModal(`<h2>${left.length?`${esc(pName(left[0]))} wins!`:'Game over'}</h2><p>${esc(nm(S.me))} lost its last territory.</p>${left.length?`<p>${flagIcon(S.mp.list[left[0]],42)} <b>${esc(nm(S.mp.list[left[0]]))}</b> is the last one standing!</p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
+ showModal(`<h2>${esc(pName(k))} is out!</h2><p>${esc(nm(S.me))} lost its last territory.</p><div class="log">${ev.map(t=>`<p>${esc(t)}</p>`).join('')}</div><button class="go" data-mppass style="width:100%;margin-top:12px">Pass to ${esc(mpNextName())}</button>`)}
 // set up extra human players after start() made player 1
-function mpSetup(list){S.mp={list,cur:0,ps:[],out:[]};mpSave(0);
+function mpSetup(list){S.mp={list,cur:0,ps:[],out:[],names:(typeof mpNames!=='undefined'?mpNames.slice():[])};mpSave(0);
  for(let k=1;k<list.length;k++){const me=list[k];const o={};for(const f of PF)o[f]=S.mp.ps[0][f];
   Object.assign(o,{me,people:0,gold:20,usd:10,happy:20,switches:3,war:new Set(),reserve:{inf:3},calm:0,acted:false,idle:0,pUsed:{},myAlliance:null,left:false,pendingJoin:null,demand:null,pendDemand:null,petTurn:null,revoltTurn:null,peaceTry:{},keep:new Set(),sel:null,src:null,draft:0,tab:'build',plan:false,arrows:[],goalDone:false,demanding:null,stale:new Set(),encDone:new Set()});
   const mt=tOf(me);o.base=mt.reduce((s,i)=>s+T[i].a,0)/Math.max(1,mt.length);
@@ -1930,7 +1929,7 @@ function mpSetup(list){S.mp={list,cur:0,ps:[],out:[]};mpSave(0);
   const cap=NAT[me].cap;S.units[cap]=['factory','inf','inf','def','inf'].slice(0,SLOTS[sizeOf(cap)]);for(const i of mt)if(i!==cap&&!S.units[i].length)S.units[i]=['inf'];
   for(const i of mt)if(S.owner[i]<0)S.owner[i]=me;
   S.mp.ps[k]=o}
- news(`Pass and play: ${list.map((c,j)=>`Player ${j+1} is ${nm(c)}`).join(', ')}.`)}
+ news(`Pass and play: ${list.map((c,j)=>`${pName(j)} is ${nm(c)}`).join(', ')}.`)}
 // ---------- saves ----------
 const SAVEKEY='wargame-save-v1';
 function saveGame(){if(!S||S.over)return;try{if(S.mp)mpSave(S.mp.cur);const base=TH_CACHE[TH.key].NAT.length;
@@ -1950,6 +1949,29 @@ function wgErr(e){try{const l=JSON.parse(localStorage.getItem('wgErr')||'[]');l.
 let errShown=0;window.addEventListener('error',ev=>{wgErr(ev.error||ev.message);if(Date.now()-errShown<60000||!S)return;errShown=Date.now();try{saveGame()}catch(_){}
  const bar=document.createElement('div');bar.textContent='Oops, something glitched. Your game was saved. If anything looks stuck, close a window or press End turn.';bar.style.cssText='position:fixed;left:8px;right:8px;top:60px;z-index:99;background:#402020;color:#fff;padding:10px;border-radius:10px;font:14px Inter';document.body.appendChild(bar);setTimeout(()=>bar.remove(),6000)});
 window.addEventListener('unhandledrejection',ev=>wgErr(ev.reason));
+
+// ================= pass and play, up to 8 (v3.25) =================
+const PCOL=['#f59e0b','#3b82f6','#ef4444','#22c55e','#a855f7','#ec4899','#14b8a6','#eab308'];
+function pName(k){const n=S&&S.mp&&S.mp.names&&S.mp.names[k];return n&&n.trim()?n.trim():`Player ${k+1}`}
+function ppTyped(){const k=mpPicks.length,el=$('#pname');const v=el&&el.value.trim();return (v||`Player ${k+1}`).slice(0,16)}
+function ppNameBox(){let el=$('#pnameRow');if(players<2){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='pnameRow';el.style.cssText='margin:0 0 10px';el.innerHTML=`<input id="pname" maxlength="16" placeholder="Your name (optional)" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:10px;border:2px solid var(--line,#444);background:transparent;color:inherit;font:inherit;box-sizing:border-box">`;$('#natLab').before(el);$('#pname').oninput=()=>{const d=$('#deploy');if(pick!=null)d.textContent=mpPicks.length<players-1?`${ppTyped()} is ${nm(pick)} · next player`:'Deploy as '+nm(pick);$('#natLab').textContent=`${ppTyped()}: pick your nation${mpPicks.length?' ('+mpPicks.map(nm).join(', ')+' taken)':''}`}}
+ const k=mpPicks.length;$('#pname').placeholder=`Player ${k+1}'s name (optional)`;el.style.borderLeft=`6px solid ${PCOL[k%8]}`;el.style.paddingLeft='8px'}
+function ppStandings(){if(!S.mp)return '';const L=S.mp.list;const rows=L.map((c,j)=>({j,c,n:S.owner.filter(o=>o===c).length})).sort((a,b)=>b.n-a.n);
+ return `<div class="log" style="margin:8px 0">${rows.map((r,i)=>{const out=S.mp.out.includes(r.j),me=r.j===S.mp.cur;return `<p style="display:flex;align-items:center;gap:8px;margin:3px 0;${out?'opacity:.45;text-decoration:line-through;':''}${me?'font-weight:700;':''}"><span style="width:18px;text-align:right">${i+1}.</span><span style="width:10px;height:10px;border-radius:50%;background:${PCOL[r.j%8]};flex:none"></span>${flagIcon(r.c,22)}<span style="flex:1">${esc(pName(r.j))} <small style="opacity:.7">${esc(nm(r.c))}</small></span><span>${r.n} 🗺</span></p>`}).join('')}</div>`}
+function ppSince(){const snap=S.snap;if(!snap||!snap.length)return '';const lost=snap.filter(i=>S.owner[i]!==S.me),now=new Set(snap),gain=myT().filter(i=>!now.has(i));if(!lost.length&&!gain.length)return `<p class="note">Nothing of yours changed hands since your last turn.</p>`;
+ const by={};for(const i of lost){const o=S.owner[i];const w=o<0?(S.waste&&S.waste[i]?'nuclear waste':'nobody'):nm(o);(by[w]=by[w]||[]).push(T[i].n)}
+ return `<div class="log" style="margin:8px 0">${lost.length?Object.entries(by).map(([w,l])=>`<p>⚠️ <b>${esc(w)}</b> took ${esc(l.slice(0,4).join(', '))}${l.length>4?` +${l.length-4} more`:''}</p>`).join(''):''}${gain.length?`<p>✅ You gained ${gain.length} land${gain.length>1?'s':''}.</p>`:''}</div>`}
+function ppCover(k){let c=$('#ppcover');if(c)c.remove();c=document.createElement('div');c.id='ppcover';const col=PCOL[k%8];
+ c.style.cssText=`position:fixed;inset:0;z-index:9999;background-color:#0b0f17;background-image:radial-gradient(circle at 50% 30%,${col}66,#0b0f17 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:inherit`;
+ c.innerHTML=`<div style="font-size:15px;opacity:.8">Pass the device to</div><div style="font-size:34px;font-weight:800;color:${col}">${esc(pName(k))}</div><div>${flagIcon(S.me,70)}</div><div style="font-size:18px">${esc(nm(S.me))}</div><div style="font-size:13px;opacity:.7">Everyone else, no peeking! 🙈</div><button class="go" id="ppGo" style="margin-top:10px;padding:14px 30px;font-size:18px;background:${col};border-color:${col}">I'm ${esc(pName(k))}, start my turn</button>`;
+ document.body.appendChild(c);$('#ppGo').onclick=()=>{c.remove();
+  showModal(`<h2 style="color:${col}">${esc(pName(k))}, your turn!</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(S.me,36)} <b>${esc(nm(S.me))}</b> · ${S.year.toFixed(1)}</p><div class="sub">Since your last turn</div>${ppSince()}<div class="sub">Standings</div>${ppStandings()}<button class="go" data-close data-after="1" style="width:100%">Start my turn</button>`)}}
+// turn chip on the map so everyone sees whose turn it is
+function ppChip(){let el=$('#ppchip');if(!S||!S.mp||(typeof NET!=='undefined'&&NET)){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='ppchip';el.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:6px;z-index:5;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;color:#111;pointer-events:none;white-space:nowrap';const w=$('#mapwrap');if(!w)return;w.appendChild(el)}
+ const k=S.mp.cur;el.style.background=PCOL[k%8];el.textContent=`${pName(k)}'s turn`}
+const _ppRefresh=refresh;refresh=function(){const r=_ppRefresh.apply(this,arguments);try{ppChip()}catch(e){}return r};
 
 // ================= v3.6: online rooms (computers connect to each other with PeerJS; no game server) =================
 // Players only show as their country. No names and no chat, so nothing personal is shared.
@@ -2068,6 +2090,7 @@ const HOW=[
  ['🕵 Spies',`<p>You need a <b>City in their nation</b>. Tap their land, then send a spy for <b>5 People</b>:</p><div class="log"><p>👀 Peek at their army</p><p>💰 Steal Gold</p><p>🏭 Make them 7% more dependent</p></div><p>One spy per nation each turn. There's a <b>1 in 4</b> chance the spy gets caught (−7 Happy).</p>`],
  ['🔬 Technology',`<p>At the bottom of the Shop. Pay once, and it's ready in <b>2 turns</b>. One at a time.</p><div class="log"><p>❄️ <b>Snow gear</b> (20): winter doesn't hurt your attacks</p><p>🏭 <b>Better Factories</b> (25): +50% Gold from Factories and Ports</p><p>⛈️ <b>Storm ships</b> (20): Battleships attack in storms</p></div>`],
  ['🚢 Blockades',`<p>At war with a nation by the sea? Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
+ ['👥 Pass and play',`<p>Play with up to <b>8 people on one device</b>. Tap how many players at the start, type each name, and everyone picks a nation.</p><p>When you end your turn, a <b>pass the device</b> screen hides the game until the next player taps their name. Then they see what they lost or won since their last turn and who is winning.</p><p class="note">The world moves on after everyone has played.</p>`],
  ['🔥 Rebellions and crises',`<p><b>Big empires can fall apart!</b> If you hold lots of conquered land (6 or more) and your Happiness drops below 0, regions can <b>rebel</b> and split off as a new country at war with you.</p><p>📰 <b>News crises:</b> sometimes a neighbour draws a red line: give back land, pull out troops or pay, or it's war. You can:</p><div class="log"><p>😤 <b>Stand firm</b>: bluff. A strong army makes them more likely to back down.</p><p>🤝 <b>Call your alliance</b>: 75% they back down. If not, your allies fight with you.</p><p>🏳 <b>Back down</b>: no war, but −3 Happy.</p></div><p class="note">Normal and Complex modes only.</p>`],
  ['🌦️ Weather',`<p>Turns switch between ☀️ <b>summer</b> and ❄️ <b>winter</b>. In winter, attacks into cold northern land are weaker. Canada is the hardest to invade!</p><div class="log"><p>🌧️ Mud: tanks fight at half power</p><p>🌨️ Snow: no paratroopers</p><p>⛈️ Sea storm: no battleships</p><p>🔥 Heat: attacks 20% weaker</p></div><p>Press 🌦️ for the forecast. Watch out for hurricanes, droughts and floods!</p>`],
  ['👤 Players and friends',`<p>On the start screen press <b>Make a player</b>: pick a pretend name, design a flag and choose your land color. Players last until you close the game.</p><p>Earn points to rank up: Private → Sergeant → Captain → General → Emperor. Win <b>medals</b> too!</p><p>👥 <b>Players</b> lets 2 to 4 people take turns on one device. 🌐 <b>Play online with friends</b> makes a room your friends join with a code.</p><p class="note">Your game saves by itself. Press Continue to keep playing.</p>`]];
