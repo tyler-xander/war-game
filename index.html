@@ -417,7 +417,7 @@ function setupInfo(i){ // uses theater defaults (before S exists)
 }
 const THS=[['world','World Map','2026.5 · modern borders'],['real','2026 Reality','2026.5 · real wars, civil wars, satellites'],['ww1','World War I','1914.5 · empires'],['ww2','World War II','1939.5 · Allies vs Axis'],['cold','Cold War','1960.5 · NATO vs Warsaw Pact']];
 function drawSetup(){
- useTheater(theater);
+ useTheater(theater);try{accBar()}catch(e){}
  $('#theaters').innerHTML=THS.map(t=>`<button class="card${theater===t[0]?' sel':''}" data-th="${t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('');
  $('#focuses').innerHTML=[['M','Military','Full unit power · factories 80%'],['E','Economy','Full factory output · units 70%']].map(f=>`<button class="card${focus0===f[0]?' sel':''}" data-fo="${f[0]}"><b>${f[1]}</b><small>${f[2]}</small></button>`).join('');
  $('#players').innerHTML=[1,2,3,4].map(n=>`<button class="card${players===n?' sel':''}" data-pl="${n}" style="flex:1;min-width:0"><b>${n}</b><small>${n===1?'just me':'players'}</small></button>`).join('');
@@ -460,7 +460,7 @@ const pw=()=>S.focus==='E'?.7:1;
 const power=i=>Math.round(uOf(i).reduce((s,k)=>s+(U[k].mob?U[k].p:0),0)*pw());
 const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0)+(canadaLand(i)?CANADA_DEF:0);
 function hops(from,lim){const d=new Map([[from,0]]),q=[from];while(q.length){const c=q.shift();if(d.get(c)>=lim)continue;for(const n of T[c].nb)if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d}
-function sources(t){const out=[];for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co&&wxOf(i)!=='storm'&&wxOf(t)!=='storm')out.push(i);else if(us.includes('plane')&&!T[t].co&&wxOf(t)!=='snow'&&hops(i,4).has(t))out.push(i)}return out}
+function sources(t){const out=[];for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co&&(techHas('storm')||(wxOf(i)!=='storm'&&wxOf(t)!=='storm')))out.push(i);else if(us.includes('plane')&&!T[t].co&&(techHas('snow')||wxOf(t)!=='snow')&&hops(i,4).has(t))out.push(i)}return out}
 function planesNear(t){let n=0;const by=[];for(const i of myT()){const free=S.units[i].filter(k=>k==='plane').length-(S.pUsed[i]||0);if(free>0&&hops(i,3).has(t)){n+=free;by.push([i,free])}}return {n,by}}
 function targets(){const s=new Set();for(const i of myT())for(const n of T[i].nb)if(!mine(n)&&!allies(S.owner[n],S.me))s.add(n);return s}
 const capital=()=>mine(NAT[S.me].cap)?NAT[S.me].cap:myT()[0];
@@ -468,7 +468,7 @@ const goalPct=()=>[...myT(),...myPuppetT()].reduce((s,i)=>s+T[i].a,0)/TOTAL*100;
 
 // ================= start =================
 function start(me,list){
- useTheater(theater);
+ useTheater(theater);try{accStart(me)}catch(e){}
  seed=Date.now()%100000;
  const mt=tOf(me),neu=new Set(TH.neutral.map(nat));for(const [p,m] of TH.vassals||[])if(neu.has(nat(m)))neu.add(nat(p));for(const c of (list||[me]))neu.delete(c);
  S={me,turn:0,year:TH.year,gold:20,usd:10,happy:20,focus:focus0,switches:3,goal:+$('#goal').value,
@@ -521,7 +521,7 @@ function natFlagSvg(c,d=0){const n=NAT[c];if(d===0){const m=fullBy(c);if(m>=0)re
 function flagPat(c){return `<pattern id="fl${c}" patternUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" viewBox="0 0 30 20" preserveAspectRatio="xMidYMid slice">${natFlagSvg(c)}</pattern>`}
 function buildFlags(){$('#flagdefs').innerHTML=NAT.map((n,c)=>flagPat(c)).join('')}
 function flagIcon(c,w=22){return `<svg width="${w}" height="${Math.round(w*2/3)}" viewBox="0 0 30 20" style="vertical-align:-3px;border-radius:2px;outline:1px solid #0006">${natFlagSvg(c)}</svg>`}
-function fillOf(i){const o=S.owner[i];if(mapMode===2)return BIOME_COL[biome(i)];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--me)';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
+function fillOf(i){const o=S.owner[i];if(mapMode===2)return BIOME_COL[biome(i)];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--mine,var(--me))';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
 function paint(){
  const ps=$('#countries').children;
  for(let i=0;i<N;i++){const f=fillOf(i);if(ps[i]._f!==f){ps[i]._f=f;ps[i].style.fill=f}ps[i].classList.toggle('me',S.owner[i]===S.me||(S.mayor&&i===S.mayor.city));ps[i].style.opacity=flagMode&&S.owner[i]<0?'.45':'';ps[i].classList.toggle('sub',S.owner[i]>=0&&S.master[S.owner[i]]===S.me)}
@@ -619,6 +619,7 @@ const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 
 // ================= HUD =================
 function refresh(){
+ try{accTick()}catch(e){}
  $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+'</small>';
  $('#sGold').textContent=S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
@@ -642,7 +643,7 @@ function sheet(){
   h+=u?`<div class="toks">${S.units[i].map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Empty. Drag something here from the tray.</p>';
   h+=`<p class="note">Attack power: <b>${power(i)}</b> · Defense: <b>${guard(i)}</b>${S.focus==='E'?' (units at 70% under Economy)':''}</p>`;
   h+=laborSheetHTML(i);
-  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div><p class="note">Makes ${10+2*(lv-1)} Gold a turn${S.focus==='M'?' (80% under Military)':''}.</p><button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
+  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div><p class="note">Makes ${Math.round((10+2*(lv-1))*(techHas('fact')?1.5:1))} Gold a turn${S.focus==='M'?' (80% under Military)':''}.</p><button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
  }else{
   const neu=o<0,war=!neu&&isWar(S.me,o),st=S.stale.has(i),al=allies(o,S.me);
   if(neu)h+='<span class="badge">Neutral</span>';else{h+=`<span class="badge" style="border-color:${baseCol(o)}">${esc(nm(o))}</span>`;if(S.master[o]>=0)h+=`<span class="badge">${SUBJ[subjOf(o)].n} of ${esc(nm(S.master[o]))}</span>`;if(blocOf(top(o)))h+=`<span class="badge">${esc(blocOf(top(o)))}</span>`;h+=al?'<span class="badge me">Ally</span>':war?'<span class="badge hot">At war</span>':'<span class="badge">At peace</span>'}
@@ -699,7 +700,7 @@ function provoke(t){ // called when you attack or bomb territory t
 function biggest(n){const out=[];for(const [k,p] of [['panzer',5],['tank',4],['shock',3],['inf',1]])while(n>=p){out.push(k);n-=p}return out}
 function fight(t,atk){ // resolve one fight vs territory t, returns {res,diff,def,mod}
  const sz=sizeOf(t),st=S.stale.has(t),cb=canadaLand(t)?CANADA_DEF:0,def=S.def[t]+cb,diff=atk-def,was=S.owner[t];let res,mod;
- if(diff>0&&(!st||diff>=4)){res='w';mod=MOD[sz].V;S.owner[t]=S.me;S.flips[t]++;S.stale.delete(t);S.units[t]=[];S.def[t]=0;checkCapital(was,t)}
+ if(diff>0&&(!st||diff>=4)){res='w';mod=MOD[sz].V;S.owner[t]=S.me;accTook();S.flips[t]++;S.stale.delete(t);S.units[t]=[];S.def[t]=0;checkCapital(was,t)}
  else if(diff>=0){res='s';mod=MOD[sz].S;S.stale.add(t);S.def[t]=Math.max(1,def-Math.min(atk,def)+1-cb)}
  else{res='l';mod=MOD[sz].L;S.def[t]=Math.max(1,def-atk-cb)}
  S.happy+=mod;return {res,diff,def,mod,was}}
@@ -779,13 +780,13 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 $('#endBtn').onclick=()=>{
  if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
  let g=0,vol=0,pp=0;
- for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=10+2*((S.flv[i]||1)-1);if(k==='port')g+=PORT_GOLD;if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
+ for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=Math.round((10+2*((S.flv[i]||1)-1))*(techHas('fact')?1.5:1));if(k==='port')g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
  g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));if(S.disaster&&S.disaster.k==='drought')g=Math.round(g/2);g=depTake(g);const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
  S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5;wxNextTurn()}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);mechTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -928,7 +929,7 @@ function diplo(msg){
  ${!b&&!amSub&&others.length?`<div class="sub">Ask to join</div><div class="chips">${others.map(k=>`<button data-joinb="${esc(k)}" ${tried('join'+S.me+'_'+k)?'disabled':''}>${esc(k)} (${S.blocs[k].size})${tried('join'+S.me+'_'+k)?' · next turn':''}</button>`).join('')}</div>`:''}
  <div class="sub">Your puppets, vassals and satellites</div>${pups.length?`<div class="log">${pups.map(c=>`<p><b>${esc(nm(c))}</b> · ${SUBJ[subjOf(c)].n} <button data-release="${c}" style="float:right;padding:2px 8px">Set free</button>${(()=>{const nx=TIGHT[subjOf(c)];return `<button data-tight="${c}" ${S.gold+S.usd<nx[1]?'disabled':''} style="float:right;padding:2px 8px;margin-right:6px">${nx[2]} (${nx[1]})</button>`})()}${subjOf(c)==='vassal'?`<button data-keep="${c}" style="float:right;padding:2px 8px;margin-right:6px">${S.keep.has(c)?'Take land again':'Let them keep land'}</button><br><small style="opacity:.75">${S.keep.has(c)?'They keep their land.':'They give you a territory every turn.'}</small>`:''}</p>`).join('')}</div>`:'<p>None yet. Capture an enemy capital to get one.</p>'}
  ${beaten.length?`<div class="chips">${beaten.map(c=>`<button data-demand="${c}">Demand ${esc(nm(c))} surrender</button>`).join('')}</div>`:''}
- ${foreignDiploHTML()}
+ ${foreignDiploHTML()}${routeLines()}
  <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-peace="${x}" style="float:right;padding:2px 8px">🕊 Make peace</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
  <div class="sub">Other wars</div><div class="log">${S.aiw.filter(([x,y])=>S.owner.includes(x)&&S.owner.includes(y)).slice(0,14).map(([x,y])=>`<p>${esc(nm(x))} vs ${esc(nm(y))}${warName(x,y)?` <i>${esc(warName(x,y))}</i>`:''}</p>`).join('')||'<p>None</p>'}</div>
  <button class="go" data-close style="width:100%;margin-top:12px">Close</button>`)}
@@ -939,7 +940,7 @@ $('#warBtn').onclick=()=>{if(S&&!S.over)diplo()};
 function showModal(h){$('#modal').innerHTML=h;$('#ovl').classList.add('on');$('#modal').scrollTop=0;const b=$('#modal button');b&&b.focus()}
 function closeModal(after){$('#ovl').classList.remove('on');if(after)setTimeout(afterModal,30)}
 function toast(t,m){showModal(`<h2>${esc(t)}</h2><p style="white-space:pre-line">${esc(m)}</p><button class="go" data-close style="width:100%">OK</button>`)}
-function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}
+function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}
  <div class="shopg">${ORDER.map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
  <div class="row"><button class="go" data-place style="flex:1">Go place them</button><button data-close style="flex:1">Close</button></div>`}
 $('#shopBtn').onclick=()=>{if(S&&!S.over)showModal(shopHTML())};
@@ -986,7 +987,7 @@ function checkHappy(){
   setTimeout(()=>showModal(`<h2>${th===-7?'Revolt!':'Rebellion!'}</h2><p>Happiness hit ${S.happy}. ${p*100}% of your land rises up.</p><p>${gone.length?gone.slice(0,12).map(i=>esc(T[i].n)).join(', ')+(gone.length>12?' and '+(gone.length-12)+' more':'')+' became Neutral.':'You only hold your capital, so nothing broke away.'}</p><button class="go" data-close style="width:100%">OK</button>`),50)}}
  if(S.happy<=-30&&!S.over){S.over=true;setTimeout(()=>showModal(`<h2>Overthrown</h2><p>Happiness fell to ${S.happy}. Your government collapsed. Game over.</p><button class="go" data-new style="width:100%">New game</button>`),60)}
 }
-function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.goalDone=true;setTimeout(()=>showModal(`<h2>Goal reached!</h2><p>You control ${pct.toFixed(1)}% of the world (puppets count). Your goal was ${S.goal}%.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
+function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.goalDone=true;accWin();setTimeout(()=>showModal(`<h2>Goal reached!</h2><p>You control ${pct.toFixed(1)}% of the world (puppets count). Your goal was ${S.goal}%.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
 window.__wg=()=>({S,T,NAT,sources,select,drop});
 // first drawSetup() runs at the end of extra.js
 
@@ -1077,8 +1078,9 @@ function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return
  if(base){const mob=['inf','shock','tank','panzer','plane','ship'];h+=`<div class="sub">Your Military Base · ${base.u.length} / ${BASE_CAP}</div>${base.u.length?`<div class="toks">${base.u.map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Send troops from your Reserve. You can attack from here.</p>'}`;
   const can=mob.filter(k=>(S.reserve[k]||0)>0);if(base.u.length<BASE_CAP&&can.length)h+=`<div class="chips" style="margin-bottom:10px">${can.map(k=>`<button data-bst="${k}">Send ${U[k].s} (${S.reserve[k]})</button>`).join('')}</div>`;
   else if(base.u.length<BASE_CAP)h+=`<p class="note">Buy troops in the Shop, then send them here.</p>`}
- h+=cityInvadeHTML(i);
+ h+=cityInvadeHTML(i)+spyHTML(i);
  if(isWar(S.me,o))return h;
+ h+=tradeHTML(i);
  const full=used(i)+here.length>=SLOTS[sizeOf(i)],money=S.gold+S.usd,k='ff'+dk(S.me,o);
  const opts=ABK.filter(x=>!here.some(e=>e.o===S.me&&e.k===x));
  h+=`<div class="sub">🏭 Build in ${esc(nm(o))}</div><p class="note">Every building you have here makes them ${DEP_STEP}% more dependent on you each turn. Factory: you get ${FF_MINE} Gold a turn, they get ${FF_HOST}. City: +1 Person a turn for you. Propaganda Post: +2 Happy a turn for you. Military Base: station up to ${BASE_CAP} troops and attack from here.${isHuman(o)?' They are a player, so they answer on their turn.':''}</p>`;
@@ -1126,16 +1128,19 @@ function ffTurn(ev){ffInit();let ppl=0,hap=0;
    if(rnd()<.04){const back=es.reduce((s,e)=>s+ACOST[e.k],0);S.abroad=S.abroad.filter(e=>!es.includes(e));S.usd=half(S.usd+back);S.dep[key]=0;ev.push(`💵 ${nm(h)} bought back your buildings for $${back}.`);continue}}
   const now=Math.min(100,before+DEP_STEP*es.length);S.dep[key]=now;
   if(now>=30&&!isHuman(h)){const g=now>=100?aiIncome(h):Math.max(1,Math.round(aiIncome(h)*.1));S.gold+=g;ev.push(`💰 ${nm(h)} paid you ${g} Gold (${now>=100?'all':'10%'} of their money).`)}
+  const crossed=depCross(h,before,now,ev);
+  if(!crossed.length&&before<now)ev.push(`🏭 ${nm(h)} is now ${now}% dependent on you.`)}
+ if(ppl){S.people=(S.people||0)+ppl;ev.push(`🏙 Your cities abroad grew +${ppl} People.`)}
+ if(hap){S.happy+=hap;ev.push(`📣 Your propaganda abroad: +${hap} Happy.`)}}
+
+function depCross(h,before,now,ev){
   const crossed=DEP_LEVELS.filter(l=>before<l[0]&&now>=l[0]);
   for(const [lv,txt] of crossed){
    if(lv===50&&S.master[h]<0){if(isHuman(h)){S.master[h]=S.me;S.subj[h]='satellite';peaceBoth(S.me,h);const b=blocOf(h);if(b)S.blocs[b].delete(h);note(h,`You depend on ${nm(S.me)} so much that you are now their satellite.`)}else makePuppet(h,'satellite')}
    if(lv===90&&S.master[h]===S.me){S.subj[h]='puppet';note(h,`You depend on ${nm(S.me)} so much that you are now their puppet.`)}
    if(lv===100&&S.master[h]===S.me){S.subj[h]='puppet';note(h,`You are 100% dependent on ${nm(S.me)}. They control everything and you cannot revolt.`);refreshFlags()}
    ev.push(`🏭 ${nm(h)} is ${lv}% dependent on you: ${txt}.`)}
-  if(!crossed.length&&before<now)ev.push(`🏭 ${nm(h)} is now ${now}% dependent on you.`)}
- if(ppl){S.people=(S.people||0)+ppl;ev.push(`🏙 Your cities abroad grew +${ppl} People.`)}
- if(hap){S.happy+=hap;ev.push(`📣 Your propaganda abroad: +${hap} Happy.`)}}
-
+  return crossed}
 // ---------- diplomacy panel ----------
 function foreignDiploHTML(){ffInit();let h='';
  const hosts=hostsOf(S.me).concat(Object.keys(S.dep).map(k=>k.split('_').map(Number)).filter(([a,x])=>a===S.me&&S.dep[dk(a,x)]>0&&S.owner.includes(x)).map(([a,x])=>x)).filter((x,j,a)=>a.indexOf(x)===j);
@@ -1171,6 +1176,7 @@ const OFFER_TXT={
  join:o=>[`${nm(o.from)} wants to join`,`${nm(o.from)} asks to join your alliance, the ${o.bloc}.`],
  sdemand:o=>[`${nm(o.from)} demands surrender`,`${nm(o.from)} demands that you become their ${o.kind}.`],
  soffer:o=>[`${nm(o.from)} offers to surrender`,`${nm(o.from)} is losing and offers to become your ${o.kind}. The war would end.`],
+ trade:o=>[`${nm(o.from)} wants a trade route`,`${nm(o.from)} wants to link their Port to yours. You would both get ${ROUTE_GOLD} Gold a turn. A sea storm stops it for a turn, and war ends it.`],
  ff:o=>{const k=o.k||'factory';return [`${nm(o.from)} wants to build a ${U[k].n}`,`${nm(o.from)} wants to build a ${U[k].n} in ${T[o.t].n}.${k==='factory'?` You would get ${FF_HOST} Gold a turn.`:''} You would grow ${DEP_STEP}% more dependent on them every turn. At 50% you become their satellite, at 90% their puppet.`]}};
 function inbox(){if(!S||!S.mp)return false;ffInit();
  const ni=S.notes.findIndex(n=>n.to===S.me);
@@ -1178,17 +1184,203 @@ function inbox(){if(!S||!S.mp)return false;ffInit();
  const o=S.offers.find(x=>x.to===S.me);if(!o)return false;
  const [h,p]=OFFER_TXT[o.type](o);showModal(`<h2>${esc(h)}</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(o.from,36)} <span>${esc(p)}</span></p><div class="row"><button class="go" data-oyes style="flex:1">Yes</button><button class="red" data-ono style="flex:1">No</button></div>`);return true}
 function answerOffer(yes){const j=S.offers.findIndex(x=>x.to===S.me);if(j<0){closeModal(true);return}const o=S.offers.splice(j,1)[0],f=o.from,me=S.me;let msg='';
- if(!yes){msg=`${nm(me)} said no to your ${({peace:'peace offer',ally:'alliance invite',join:'request to join',sdemand:'surrender demand',soffer:'surrender offer',ff:'building offer'})[o.type]}.${o.type==='ally'||o.type==='join'?' You can try again next turn.':''}`;news(`You said no to ${nm(f)}.`)}
+ if(!yes){msg=`${nm(me)} said no to your ${({peace:'peace offer',ally:'alliance invite',join:'request to join',sdemand:'surrender demand',soffer:'surrender offer',ff:'building offer',trade:'trade route'})[o.type]}.${o.type==='ally'||o.type==='join'?' You can try again next turn.':''}`;news(`You said no to ${nm(f)}.`)}
  else if(o.type==='peace'){peaceBoth(me,f);S.happy+=2;msg=`${nm(me)} agreed to peace.`;news(`You made peace with ${nm(f)}.`)}
  else if(o.type==='ally'){if(S.blocs[o.bloc]&&S.blocs[o.bloc].has(f)){for(const k in S.blocs)S.blocs[k].delete(me);S.blocs[o.bloc].add(me);peaceBoth(me,f);msg=`${nm(me)} joined the ${o.bloc}.`;news(`You joined the ${o.bloc}.`)}else msg=`${nm(me)} wanted to join, but the ${o.bloc} is gone.`}
  else if(o.type==='join'){if(S.blocs[o.bloc]){for(const k in S.blocs)S.blocs[k].delete(f);S.blocs[o.bloc].add(f);peaceBoth(me,f);msg=`${nm(me)} let you into the ${o.bloc}.`;news(`${nm(f)} joined the ${o.bloc}.`)}}
  else if(o.type==='sdemand'){becomeSubjectOf(f,o.kind);msg=`${nm(me)} surrendered and is now your ${o.kind}.`;news(`You became ${nm(f)}'s ${o.kind}.`)}
  else if(o.type==='soffer'){S.master[f]=me;S.subj[f]=o.kind;peaceBoth(me,f);const b=blocOf(f);if(b)S.blocs[b].delete(f);msg=`${nm(me)} accepted. You are now their ${o.kind}.`;news(`${nm(f)} is now your ${o.kind}.`)}
  else if(o.type==='ff'){const t=o.t,k=o.k||'factory';if(S.owner[t]===me&&!abAt(t).some(e=>e.o===f&&e.k===k)&&payBy(f,ACOST[k])){addAbroad(t,f,k);msg=`${nm(me)} said yes. Your ${U[k].n} in ${T[t].n} is built.`;news(`${nm(f)} built a ${U[k].n} in ${T[t].n}.`)}else msg=`${nm(me)} said yes, but the ${U[k].n} in ${T[t].n} could not be built (no money or the land changed hands).`}
+ else if(o.type==='trade')msg=tradeYes(f,o);
  if(msg)note(f,msg);refresh();drawTray();sheet();paint();closeModal(true)}
 // map icons for buildings abroad
 function abroadTokens(sc,sz){if(!S||!S.abroad)return '';const by={};for(const e of S.abroad){if(S.owner[e.t]===e.o)continue;(by[e.t]=by[e.t]||[]).push(e)}
  return Object.entries(by).map(([t,es])=>{const c=T[+t];const show=es.slice(0,3);const w=show.length*(sz+2);return `<g transform="translate(${c.x} ${c.y+sz*sc}) scale(${sc}) translate(${-w/2} ${-sz/2})" pointer-events="none" opacity="${es.some(e=>e.o===S.me)?1:.7}">${show.map((e,j)=>`<g transform="translate(${j*(sz+2)} 0) scale(${sz/20})">${inner(e.k)}</g>`).join('')}</g>`}).join('')}
+
+// ================= trade routes, spies, technology (v3.15) =================
+const ROUTE_GOLD=3,SPY_PEOPLE=5,SPY_CATCH=.25,SPY_HAPPY=7;
+const TECH={
+ snow:{n:'Snow gear',e:'❄️',c:20,t:'Winter and snow don\'t hurt your attacks, and paratroopers can land in snow.'},
+ fact:{n:'Better Factories',e:'🏭',c:25,t:'Your Factories and Ports make 50% more Gold.'},
+ storm:{n:'Storm ships',e:'⛈️',c:20,t:'Your Battleships can attack in sea storms.'}};
+const TECH_TURNS=2;
+function mechInit(){if(!S)return;S.routes=S.routes||[];S.tech=S.tech||{has:[],cur:null,left:0}}
+const techHas=k=>!!(S&&S.tech&&S.tech.has.includes(k));
+const portsOf=c=>S.owner.map((o,i)=>o===c&&S.units[i]&&S.units[i].includes('port')?i:-1).filter(i=>i>=0);
+const routesOf=c=>{mechInit();return S.routes.filter(r=>r.a===c||r.b===c)};
+const hasRoute=(a,b)=>routesOf(a).some(r=>r.a===b||r.b===b);
+// a computer nation's "port" is any coastal land it holds; a player needs a real Port
+const portSpot=(c,pref)=>{if(isHuman(c)){const p=portsOf(c);return p.includes(pref)?pref:(p[0]??-1)}if(pref>=0&&S.owner[pref]===c&&T[pref].co)return pref;const i=S.owner.findIndex((o,j)=>o===c&&T[j].co);return i};
+const freePorts=c=>portsOf(c).length-routesOf(c).length;
+
+// ---------- trade routes ----------
+function tradeHTML(i){mechInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co)return '';
+ const mine=portsOf(S.me).length;let h=`<div class="sub">⚓ Trade route with ${esc(nm(o))}</div>`;
+ if(hasRoute(S.me,o))return h+`<p class="note">You already trade with ${esc(nm(o))}: you both get ${ROUTE_GOLD} Gold a turn.</p>`;
+ h+=`<p class="note">Link one of your Ports to ${esc(nm(o))}. You both get ${ROUTE_GOLD} Gold a turn. A sea storm stops it for a turn, and war ends it.</p>`;
+ if(!mine)return h+`<p class="note">You need a Port first (Shop, coast only).</p>`;
+ if(freePorts(S.me)<1)return h+`<p class="note">Each Port can run one trade route. Build another Port for more.</p>`;
+ if(isHuman(o)&&freePorts(o)<1)return h+`<p class="note">${esc(nm(o))} needs a free Port of their own.</p>`;
+ if(tried('tr'+o))return h+`<p class="note">${esc(nm(o))} said no. Try again next turn.</p>`;
+ return h+`<button class="go" data-route="${i}" style="width:100%;margin-bottom:10px">⚓ Ask for a trade route</button>`}
+function aiTradeYes(o){if(S.master[o]===S.me)return 1;if(refusesOthers(o,S.me))return 0;return Math.min(.95,.6+(allies(o,S.me)?.25:0))}
+function addRoute(a,b,pb){const pa=portsOf(a).find(p=>!S.routes.some(r=>r.pa===p||r.pb===p));S.routes.push({a,b,pa:pa??portsOf(a)[0],pb})}
+function tradeYes(f,o){mechInit();const me=S.me;if(isWar(me,f)||hasRoute(me,f)||freePorts(f)<1||freePorts(me)<1)return `${nm(me)} said yes, but the trade route could not open (no free Port or you are at war).`;
+ const pb=portSpot(me,-1);addRoute(f,me,portsOf(me).find(p=>!S.routes.some(r=>r.pa===p||r.pb===p))??pb);news(`⚓ You opened a trade route with ${nm(f)}.`);return `${nm(me)} said yes. Your trade route is open: you both get ${ROUTE_GOLD} Gold a turn.`}
+function routeTurn(ev){mechInit();let g=0,stormN=0;
+ S.routes=S.routes.filter(r=>{const other=r.a===S.me?r.b:r.a;if(r.a!==S.me&&r.b!==S.me)return true;
+  if(!S.owner.includes(other)){ev.push(`⚓ Your trade route with ${nm(other)} ended: they are gone.`);return false}
+  if(isWar(r.a,r.b)){ev.push(`⚓ War! Your trade route with ${nm(other)} is over.`);return false}
+  r.pa=portSpot(r.a,r.pa);r.pb=portSpot(r.b,r.pb);
+  if(r.pa<0||r.pb<0){ev.push(`⚓ Your trade route with ${nm(other)} ended: a Port is gone.`);return false}
+  if(wxOf(r.pa)==='storm'||wxOf(r.pb)==='storm'){stormN++;ev.push(`⛈️ A sea storm stopped your trade with ${nm(other)} this turn.`);return true}
+  g+=ROUTE_GOLD;return true});
+ if(g){S.gold+=g;ev.push(`⚓ Trade routes: +${g} Gold.`)}}
+function routeLines(){mechInit();const rs=routesOf(S.me);if(!rs.length)return '';
+ return `<div class="sub">⚓ Your trade routes</div><div class="log">${rs.map(r=>{const o=r.a===S.me?r.b:r.a;return `<p>${flagIcon(o,18)} <b>${esc(nm(o))}</b> · +${ROUTE_GOLD} Gold a turn${(wxOf(r.pa)==='storm'||wxOf(r.pb)==='storm')?' · ⛈️ storm now':''} <button data-unroute="${o}" style="padding:2px 8px">End</button></p>`}).join('')}</div>`}
+
+// ---------- spies ----------
+const myCityIn=o=>S.abroad&&S.abroad.some(e=>e.o===S.me&&e.k==='city'&&S.owner[e.t]===o);
+function spyHTML(i){const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o))return '';const p=S.people||0;
+ let h=`<div class="sub">🕵 Spies in ${esc(nm(o))}</div><p class="note">Your City here can train a spy for ${SPY_PEOPLE} People. Each spy does one job. If they get caught (1 in 4), you lose ${SPY_HAPPY} Happy.</p>`;
+ if(tried('spy'+o))return h+`<p class="note">You already sent a spy here this turn. Try again next turn.</p>`;
+ const dis=p<SPY_PEOPLE?'disabled':'';
+ return h+`<div class="chips" style="margin-bottom:10px"><button data-spy="peek" ${dis}>👀 Peek at their army</button><button data-spy="steal" ${dis}>💰 Steal Gold</button><button data-spy="dep" ${dis}>🏭 +${DEP_STEP}% Dependence</button></div>${p<SPY_PEOPLE?`<p class="note">You have ${p} People. You need ${SPY_PEOPLE}.</p>`:''}`}
+function spyArmy(o){if(isHuman(o)){const ps=pst(o);let n=0,list=[];for(let i=0;i<N;i++)if(S.owner[i]===o)for(const k of S.units[i]||[])if(U[k].p||U[k].dp){n+=U[k].p||U[k].dp;list.push(k)}const res=ps&&ps.reserve?Object.entries(ps.reserve).filter(([k,v])=>v>0&&U[k]&&U[k].p):[];
+  return `<p>On the map: <b>${list.length}</b> units, about <b>${n}</b> power.</p>${list.length?`<div class="toks">${list.slice(0,24).map(k=>tokSvg(k)).join('')}</div>`:''}<p>In their Reserve: ${res.length?res.map(([k,v])=>`${v} ${U[k].n}`).join(', '):'nothing'}.</p>`}
+ const ts=S.owner.map((x,i)=>x===o?i:-1).filter(i=>i>=0).sort((a,b)=>S.def[b]-S.def[a]);const tot=ts.reduce((s,i)=>s+S.def[i],0);
+ return `<p>They hold <b>${ts.length}</b> territories with <b>${tot}</b> defense in all.</p><p>Strongest: ${ts.slice(0,3).map(i=>`${esc(T[i].n)} (${S.def[i]})`).join(', ')}.</p><p>Weakest: ${ts.slice(-3).reverse().map(i=>`${esc(T[i].n)} (${S.def[i]})`).join(', ')}.</p>`}
+function doSpy(i,job){ffInit();const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o)||(S.people||0)<SPY_PEOPLE)return;
+ S.people-=SPY_PEOPLE;S.tries['spy'+o]=S.turn;S.acted=true;
+ if(rnd()<SPY_CATCH){S.happy-=SPY_HAPPY;news(`🕵 Your spy was caught in ${nm(o)}! −${SPY_HAPPY} Happy.`);note(o,`You caught a spy from ${nm(S.me)}!`);refresh();sheet();
+  showModal(`<h2>Caught! 🚨</h2><p>${esc(nm(o))} caught your spy. You lose <b>${SPY_HAPPY} Happy</b>.</p><button class="go" data-close style="width:100%">OK</button>`);return}
+ let body='';accSpy();
+ if(job==='peek'){body=`<h2>🕵 Spy report: ${esc(nm(o))}</h2>${spyArmy(o)}`;news(`🕵 Your spy looked at ${nm(o)}'s army.`)}
+ else if(job==='steal'){let g;if(isHuman(o)){const ps=pst(o);g=Math.min(5,ps?ps.gold:0);if(ps)ps.gold-=g;if(g)note(o,`A spy stole ${g} Gold from you! Nobody knows who sent it.`)}else g=Math.max(3,Math.round(aiIncome(o)/2));
+  S.gold+=g;body=`<h2>🕵 Got it!</h2><p>Your spy stole <b>${g} Gold</b> from ${esc(nm(o))}.</p>`;news(`🕵 Your spy stole ${g} Gold from ${nm(o)}.`)}
+ else{const key=dk(S.me,o),before=S.dep[key]||0,now=Math.min(100,before+DEP_STEP);S.dep[key]=now;const ev=[];depCross(o,before,now,ev);
+  body=`<h2>🕵 Done!</h2><p>Your spy made ${esc(nm(o))} <b>${now}%</b> dependent on you.</p>${ev.map(x=>`<p>${esc(x)}</p>`).join('')}`;news(`🕵 Your spy pushed ${nm(o)} to ${now}% dependent.`);ev.forEach(news)}
+ refresh();sheet();paint();showModal(body+`<button class="go" data-close style="width:100%;margin-top:10px">OK</button>`)}
+
+// ---------- technology ----------
+function techHTML(){mechInit();const t=S.tech,m=S.gold+S.usd;
+ let h=`<div class="sub">🔬 Technology</div><p class="note">Pay to start an upgrade. It is ready in ${TECH_TURNS} turns. One at a time.</p>`;
+ if(t.cur)h+=`<p>Working on <b>${TECH[t.cur].e} ${TECH[t.cur].n}</b>: ready in ${t.left} turn${t.left>1?'s':''}.</p>`;
+ h+=`<div class="shopg">${Object.keys(TECH).map(k=>{const x=TECH[k],has=t.has.includes(k);return `<div><div class="top"><span style="font-size:24px">${x.e}</span><span><b>${x.n}</b><br><small>${has?'Done ✅':'Cost '+x.c}</small></span></div><small>${esc(x.t)}</small><div class="bb">${has?'':`<button class="go" data-tech="${k}" ${t.cur||m<x.c?'disabled':''}>${t.cur===k?'Working…':'Start'}</button>`}</div></div>`}).join('')}</div>`;
+ return h}
+function techTurn(ev){mechInit();const t=S.tech;if(!t.cur)return;t.left--;if(t.left<=0){t.has.push(t.cur);ev.push(`🔬 ${TECH[t.cur].e} ${TECH[t.cur].n} is ready! ${TECH[t.cur].t}`);t.cur=null}}
+function mechTurn(ev){routeTurn(ev);techTurn(ev)}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
+ if(d.route!=null){e.stopPropagation();mechInit();const i=+d.route,o=S.owner[i];if(o<0||o===S.me||hasRoute(S.me,o)||freePorts(S.me)<1)return;S.acted=true;
+  if(isHuman(o)){offer('trade',o,{t:i});S.tries['tr'+o]=S.turn;news(`You asked ${nm(o)} for a trade route.`);toast('Offer sent',`${nm(o)} is a player. They answer at the start of their turn.`);sheet();return}
+  const ch=aiTradeYes(o);if(ch>0&&rnd()<ch){addRoute(S.me,o,portSpot(o,i));news(`⚓ You opened a trade route with ${nm(o)}.`);toast('Trade route open!',`You and ${nm(o)} both get ${ROUTE_GOLD} Gold a turn.`)}
+  else{S.tries['tr'+o]=S.turn;toast('They said no',ch===0?`${nm(o)} depends on another nation and won't trade with you.`:`${nm(o)} doesn't want to trade right now. Try again next turn.`)}
+  sheet();paint();return}
+ if(d.unroute!=null){e.stopPropagation();const o=+d.unroute;S.routes=S.routes.filter(r=>!((r.a===S.me&&r.b===o)||(r.b===S.me&&r.a===o)));news(`⚓ You ended your trade route with ${nm(o)}.`);note(o,`${nm(S.me)} ended your trade route.`);b.closest('p').remove();return}
+ if(d.spy){e.stopPropagation();doSpy(S.sel,d.spy);return}
+ if(d.tech){e.stopPropagation();mechInit();const k=d.tech,x=TECH[k];if(S.tech.cur||S.tech.has.includes(k)||S.gold+S.usd<x.c)return;pay(x.c);S.tech.cur=k;S.tech.left=TECH_TURNS;news(`🔬 You started ${x.n}.`);refresh();showModal(shopHTML(`Started ${x.e} ${x.n}. Ready in ${TECH_TURNS} turns.`));return}
+},true);
+
+// ================= player accounts (session only, v3.15) =================
+// Kept in sessionStorage: gone when the game/app is closed. Nothing leaves the device (except name+flag shown in online rooms).
+const RANKS=[['Private',0],['Sergeant',50],['Captain',150],['General',350],['Emperor',700]];
+const ACOLS=['#c8102e','#ffffff','#012169','#009b3a','#fcd116','#000000','#ef7d00','#0072ce','#7a1f3d','#5cf08a','#ff7eb6','#8a5cf6'];
+const PATS=[['Stripes across','h:A,B,C',0],['Stripes down','v:A,B,C',0],['Circle','h:A|disc:B',0],['Star','h:A,B|star:C',0],['Cross','h:A|nordic:B',1],['Plus','h:A|gcross:B',1],['Moon','h:A|crescent:B',2],['Triangle','h:A,B|tri:C',2],['X','h:A|saltire:B',3],['Stars and stripes','stripes5:A,B|canton:C|cstar:B',4]];
+const LANDC=[['#2ee6ff',0],['#5cf08a',1],['#ef7d00',1],['#ff7eb6',2],['#8a5cf6',2],['#ffc83d',3],['#ffffff',3],['#ff3b3b',4]];
+const MEDALS={
+ win:['🏆','Winner','Reach your goal in a game'],
+ conq:['⚔️','Conqueror','Take 10 lands in one game'],
+ rich:['💰','Rich','Have 100 Gold at once'],
+ trade:['⚓','Sea Trader','Open a trade route'],
+ spy:['🕵','Secret Agent','Finish 3 spy jobs without getting caught'],
+ empire:['🌍','Big Empire','Hold 50 territories'],
+ tech:['🔬','Inventor','Finish all 3 technologies'],
+ boss:['👑','Boss','Make another nation your puppet, vassal or satellite']};
+const P_LAND=2,P_WIN=100,P_MEDAL=25;
+let ACC=(()=>{try{return JSON.parse(sessionStorage.getItem('wgAcc'))||{list:[],cur:null}}catch(e){return {list:[],cur:null}}})();
+const accSave=()=>{try{sessionStorage.setItem('wgAcc',JSON.stringify(ACC))}catch(e){}};
+const accCur=()=>ACC.list.find(a=>a.id===ACC.cur)||null;
+const rankOf=p=>{let r=0;RANKS.forEach((x,j)=>{if(p>=x[1])r=j});return r};
+const specOf=a=>PATS[a.pat][1].replace(/A/g,a.c[0]).replace(/B/g,a.c[1]).replace(/C/g,a.c[2]);
+const okSpec=s=>typeof s==='string'&&/^[a-z0-9:#,|]{1,90}$/i.test(s);
+const cleanName=s=>String(s||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,14);
+const flagOf=(spec,w)=>`<svg width="${w}" height="${Math.round(w*2/3)}" viewBox="0 0 30 20" style="vertical-align:-3px;border-radius:2px;outline:1px solid #0006">${okSpec(spec)?flagSvg(spec):''}</svg>`;
+const accTitle=a=>`${RANKS[rankOf(a.pts)][0]} ${esc(a.name)}`;
+// what other players see online
+const accWho=()=>{const a=accCur();return a?{n:a.name,f:specOf(a),r:rankOf(a.pts)}:null};
+const cleanWho=w=>w&&typeof w==='object'&&cleanName(w.n)?{n:cleanName(w.n),f:okSpec(w.f)?w.f:'',r:Math.max(0,Math.min(4,w.r|0))}:null;
+const whoTag=w=>{w=cleanWho(w);return w?`${w.f?flagOf(w.f,20):''} <b>${RANKS[w.r][0]} ${esc(w.n)}</b> · `:''};
+function accApplyColor(){const a=accCur();document.documentElement.style.setProperty('--mine',a&&a.land?a.land:'var(--me)')}
+
+// ---------- setup bar ----------
+function accBar(){let el=$('#accBar');if(!el){const c=$('#contBtn');if(!c)return;el=document.createElement('div');el.id='accBar';el.style.marginTop='10px';c.parentNode.appendChild(el)}
+ const a=accCur();accApplyColor();
+ el.innerHTML=a?`<button data-acccard style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;min-height:48px">${flagOf(specOf(a),36)}<span><b>${accTitle(a)}</b><br><small style="opacity:.75">${a.pts} points · ${a.medals.length} medal${a.medals.length!==1?'s':''} · tap for your card</small></span></button>`
+  :`<button data-accwho style="width:100%;min-height:44px">👤 ${ACC.list.length?"Who's playing?":'Make a player'}</button>`}
+function whoHTML(){return `<h2>Who's playing?</h2><div class="log">${ACC.list.map(a=>`<p><button data-accpick="${a.id}" style="width:100%;display:flex;align-items:center;gap:10px;text-align:left">${flagOf(specOf(a),32)}<span><b>${accTitle(a)}</b><br><small style="opacity:.75">${a.pts} points · ${a.wins} win${a.wins!==1?'s':''}</small></span></button></p>`).join('')||'<p class="note">No players yet.</p>'}</div>
+ <p class="note">Players last until you close the game.</p><div class="row"><button class="go" data-accnew style="flex:1">+ New player</button><button data-accguest style="flex:1">Play as guest</button></div>`}
+
+// ---------- make / edit ----------
+let accDraft=null;
+function editHTML(){const d=accDraft,r=rankOf(d.pts||0);
+ const sw=(j)=>`<div class="chips" style="margin-bottom:6px">${ACOLS.map(c=>`<button data-acccol="${j}" data-c="${c}" style="width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:${c};outline:${d.c[j]===c?'3px solid var(--gold)':'1px solid #0008'}"></button>`).join('')}</div>`;
+ return `<h2>${d.id?'Edit your player':'New player'}</h2><div style="text-align:center;margin:6px 0 10px">${flagOf(specOf(d),120)}</div>
+ <div class="lab">Pretend name</div><input id="accName" maxlength="14" value="${esc(d.name)}" placeholder="Like Captain Lightning" style="width:100%;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);margin-bottom:10px">
+ <div class="lab">Flag shape</div><div class="chips" style="margin-bottom:8px">${PATS.map((p,j)=>`<button data-accpat="${j}" ${p[2]>r?'disabled':''} class="${d.pat===j?'go':''}">${p[2]>r?'🔒 ':''}${p[0]}${p[2]>r?` (${RANKS[p[2]][0]})`:''}</button>`).join('')}</div>
+ <div class="lab">Colors</div>${sw(0)}${sw(1)}${sw(2)}
+ <div class="lab" style="margin-top:6px">Your land color on the map</div><div class="chips" style="margin-bottom:10px">${LANDC.map(([c,m])=>`<button data-accland="${c}" ${m>r?'disabled':''} style="min-width:44px;background:${m>r?'var(--panel2)':c};color:#000;outline:${d.land===c?'3px solid var(--gold)':'1px solid #0008'}">${m>r?'🔒':''}</button>`).join('')}</div>
+ <p class="note">Win, take land and earn medals to rank up and unlock more shapes and colors.</p>
+ <div class="row"><button class="go" data-accsave style="flex:1">Save</button><button data-accwho style="flex:1">Back</button></div>`}
+function newDraft(){const h=Math.floor(Math.random()*1e9);return {id:null,name:'',pat:h%4,c:[ACOLS[h%12],ACOLS[(h>>4)%12===h%12?(h%12+3)%12:(h>>4)%12],ACOLS[(h>>8)%12]],land:'#2ee6ff',pts:0}}
+const keepName=()=>{const i=$('#accName');if(i&&accDraft)accDraft.name=i.value};
+
+// ---------- player card ----------
+function cardHTML(){const a=accCur();if(!a)return whoHTML();const r=rankOf(a.pts),nx=RANKS[r+1];
+ return `<div style="text-align:center">${flagOf(specOf(a),110)}<h2 style="margin:8px 0 2px">${accTitle(a)}</h2><p class="note">${a.pts} points${nx?` · ${nx[1]-a.pts} more to ${nx[0]}`:' · top rank!'}</p>
+ <div style="height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:4px 0 10px"><div style="height:100%;width:${nx?Math.round(100*(a.pts-RANKS[r][1])/(nx[1]-RANKS[r][1])):100}%;background:var(--gold)"></div></div></div>
+ <p>🏆 Wins: <b>${a.wins}</b> · 🌍 Biggest empire: <b>${a.best}</b> territories</p>
+ <div class="sub">Medals (${a.medals.length}/${Object.keys(MEDALS).length})</div><div class="log">${Object.entries(MEDALS).map(([k,[e,n,t]])=>{const has=a.medals.includes(k);return `<p style="${has?'':'opacity:.45'}"><span style="font-size:20px">${has?e:'⬜'}</span> <b>${n}</b> · <small>${t}</small></p>`}).join('')}</div>
+ <p class="note">Ranks: ${RANKS.map(([n,p])=>`${n} ${p}`).join(' · ')}. Points: +${P_LAND} for each land you take, +${P_MEDAL} per medal, +${P_WIN} for a win.</p>
+ <div class="row"><button data-accedit style="flex:1">Edit flag</button><button data-accwho style="flex:1">Switch player</button><button class="go" data-close style="flex:1">Close</button></div>`}
+
+// ---------- earning ----------
+// medal / rank pop-ups wait until no other window is open, so they never hide a report
+const accQ=[];function accNote(t,m){if(t.startsWith('🎖️')){const j=accQ.findIndex(x=>x[0].startsWith('🎖️'));if(j>=0){accQ[j]=[t,m];return}}accQ.push([t,m])}
+setInterval(()=>{if(!accQ.length||!S||$('#ovl').classList.contains('on')||!$('#game').classList.contains('on'))return;const [t,m]=accQ.shift();toast(t,m)},700);
+let accGame={taken:0,spy:0,nat:null};
+function accStart(nat){accGame={taken:0,spy:0,nat}}
+const accOn=()=>{const a=accCur();return a&&S&&accGame.nat!=null&&S.me===accGame.nat?a:null};
+function accPoints(n,why){const a=accOn();if(!a)return;const r=rankOf(a.pts);a.pts+=n;const r2=rankOf(a.pts);accSave();
+ if(r2>r)accNote(`🎖️ Rank up! ${RANKS[r2][0]} ${a.name}`,`You are now a ${RANKS[r2][0]}. New flag shapes and land colors unlocked.`)}
+function accMedal(k){const a=accOn();if(!a||a.medals.includes(k))return;a.medals.push(k);accSave();const [e,n]=MEDALS[k];news(`${e} Medal: ${n}!`);accNote(`${e} New medal: ${n}`,`${MEDALS[k][2]}. +${P_MEDAL} points.`);accPoints(P_MEDAL)}
+function accTook(){const a=accOn();if(!a)return;accGame.taken++;accPoints(P_LAND);if(accGame.taken>=10)accMedal('conq')}
+function accWin(){const a=accOn();if(!a)return;a.wins++;accSave();accMedal('win');accPoints(P_WIN)}
+function accSpy(){if(!accOn())return;if(++accGame.spy>=3)accMedal('spy')}
+function accTick(){const a=accOn();if(!a)return;const n=myT().length;if(n>a.best){a.best=n;accSave()}
+ if(n>=50)accMedal('empire');if(S.gold>=100)accMedal('rich');if(S.routes&&routesOf(S.me).length)accMedal('trade');if(S.tech&&S.tech.has.length>=3)accMedal('tech');
+ if(S.master&&S.master.some((m,c)=>m===S.me&&c!==S.me&&S.owner.includes(c)))accMedal('boss')}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ const hit=k=>b.hasAttribute('data-'+k);
+ if(!['acccard','accwho','accpick','accnew','accguest','accedit','accsave'].some(hit)&&d.acccol==null&&d.accpat==null&&d.accland==null)return;
+ e.stopPropagation();
+ if(hit('acccard'))showModal(cardHTML());
+ else if(hit('accwho')){accDraft=null;showModal(whoHTML())}
+ else if(hit('accpick')){ACC.cur=d.accpick;accSave();accBar();showModal(cardHTML())}
+ else if(hit('accguest')){ACC.cur=null;accSave();accBar();closeModal()}
+ else if(hit('accnew')){accDraft=newDraft();showModal(editHTML());$('#accName').focus()}
+ else if(hit('accedit')){const a=accCur();if(!a)return;accDraft=JSON.parse(JSON.stringify(a));showModal(editHTML())}
+ else if(d.accpat!=null){keepName();accDraft.pat=+d.accpat;showModal(editHTML())}
+ else if(d.acccol!=null){keepName();accDraft.c[+d.acccol]=d.c;showModal(editHTML())}
+ else if(d.accland!=null){keepName();accDraft.land=d.accland;showModal(editHTML())}
+ else if(hit('accsave')){keepName();const n=cleanName(accDraft.name);if(!n){const i=$('#accName');i.placeholder='Type a name first';i.style.outline='2px solid var(--hot)';i.focus();return}accDraft.name=n;
+  if(accDraft.id){const j=ACC.list.findIndex(a=>a.id===accDraft.id);ACC.list[j]=accDraft}else{accDraft.id='p'+Date.now().toString(36);Object.assign(accDraft,{pts:0,medals:[],wins:0,best:0});ACC.list.push(accDraft)}
+  ACC.cur=accDraft.id;accDraft=null;accSave();accBar();showModal(cardHTML())}
+ if(['acccard','accwho','accpick','accnew','accsave'].some(hit)){const m=$('#modal');if(m)m.scrollTop=0}
+},true);
+accBar();
+window.__acc=()=>({ACC,accGame});
 
 // ================= v3.13: seasons, weather, disasters, forecast, terrain map, Canada, City invasions =================
 // latitude from map y (fits Natural Earth positions: Moscow 56N, Cairo 30N, Queensland 20S)
@@ -1221,7 +1413,7 @@ function wxNextTurn(){wxInit();S.wx=S.wxN;S.wxN=genWx(!isWinter())} // called ri
 function wxAtk(s,t,p){wxInit();let v=p;const w=wxOf(t);
  if(w==='rain'){const arm=uOf(s).reduce((a,k)=>a+(k==='tank'||k==='panzer'?U[k].p:0),0)*pw();v-=arm/2}
  if(w==='heat')v*=.8;
- if(coldNow(t))v*=canadaLand(t)?.6:.75;
+ if(coldNow(t)&&!techHas('snow'))v*=canadaLand(t)?.6:.75;
  return Math.max(0,Math.round(v))}
 function wxNote(t){wxInit();const out=[];const w=wxOf(t);if(w)out.push(`${WX[w][0]} <b>${WX[w][1]}</b>: ${WX[w][2]}.`);
  if(coldNow(t))out.push(`❄️ <b>${seasonName(isWinter())}</b> cold: attacks here are ${canadaLand(t)?'40':'25'}% weaker.`);
@@ -1412,7 +1604,7 @@ $('#mayor').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // ================= v3.5: pass-and-play multiplayer + saves =================
 const isHuman=c=>c===(S&&S.me)||!!(S&&S.mp&&S.mp.list.includes(c));
 const mpLast=()=>{const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k<=S.mp.cur};
-const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn'];
+const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn','tech'];
 function mpNext(){const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k}
 const mpNextName=()=>{const k=mpNext();return `Player ${k+1} (${nm(S.mp.list[k])})`};
 function mpSave(k){const o={};for(const f of PF)o[f]=S[f];S.mp.ps[k]=o}
@@ -1471,7 +1663,7 @@ async function onCreate(pub){try{await loadPJ()}catch(e){onlineMenu("Couldn't lo
  showModal('<h2>Making a room…</h2>');let peer=null,code=null;
  if(pub){for(let k=0;k<PUB_SLOTS&&!peer;k++){try{peer=await newPeer(RP+'pub-'+k);code='PUB'+k}catch(e){if(e.type!=='unavailable-id'){onlineMenu('Could not reach the online service.');return}}}if(!peer){onlineMenu('All public rooms are full. Make a private room instead.');return}}
  else{for(let k=0;k<5&&!peer;k++){code=codeGen();try{peer=await newPeer(RP+code)}catch(e){if(e.type!=='unavailable-id'){onlineMenu('Could not reach the online service.');return}}}}
- NET={host:true,peer,conns:[],idx:0,room:{code,pub,th:theater,players:[{nat:pick,id:'host'}],started:false}};
+ NET={host:true,peer,conns:[],idx:0,room:{code,pub,th:theater,players:[{nat:pick,id:'host',who:accWho()}],started:false}};
  peer.on('connection',c=>{c._seen=Date.now();c.on('data',m=>{c._seen=Date.now();hostData(c,m)});c.on('close',()=>hostLeft(c))});
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});lobby()}
 function lobby(msg){const R=NET.room;useTheater(R.th);const taken=R.players.map(p=>p.nat).filter(x=>x!=null);const mine=R.players[NET.idx]&&R.players[NET.idx].nat;
@@ -1479,7 +1671,7 @@ function lobby(msg){const R=NET.room;useTheater(R.th);const taken=R.players.map(
  const list=mine!=null?[]:[...Array(NN).keys()].filter(i=>tOf(i).length&&!taken.includes(i)&&nm(i).toLowerCase().includes(q)).sort((a,b)=>tOf(b).length-tOf(a).length).slice(0,40);
  showModal(`<h2>${R.pub?'Public room':'Private room'}</h2>${msg?`<p id="shopMsg">${esc(msg)}</p>`:''}
  ${R.pub?`<p>Anyone can find this room in the public list.</p>`:`<p>Room code:</p><div class="big" style="letter-spacing:6px">${esc(R.code)}</div><p class="note">Send this code to your friends so they can join.</p>`}
- <p>Theater: <b>${esc(thName(R.th))}</b></p><div class="sub">Players (${R.players.length}/4)</div><div class="log">${R.players.map((p,j)=>`<p style="display:flex;align-items:center;gap:8px">${p.nat!=null?flagIcon(p.nat,26):''} Player ${j+1}: <b>${p.nat!=null?esc(nm(p.nat)):'picking…'}</b>${j===NET.idx?' (you)':''}${j===0?' · host':''}</p>`).join('')}</div>
+ <p>Theater: <b>${esc(thName(R.th))}</b></p><div class="sub">Players (${R.players.length}/4)</div><div class="log">${R.players.map((p,j)=>`<p style="display:flex;align-items:center;gap:8px">${p.nat!=null?flagIcon(p.nat,26):''} ${whoTag(p.who)}Player ${j+1}: <b>${p.nat!=null?esc(nm(p.nat)):'picking…'}</b>${j===NET.idx?' (you)':''}${j===0?' · host':''}</p>`).join('')}</div>
  ${mine==null?`<div class="sub">Pick your country</div><input id="onq" type="search" placeholder="Type a country…" value="${esc(q)}" style="width:100%;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);margin-bottom:8px"><div class="chips">${list.map(i=>`<button data-onpick="${i}">${esc(nm(i))}</button>`).join('')}</div>`:''}
  ${NET.host?`<div class="row" style="margin-top:12px"><button class="go" data-onstart style="flex:1" ${R.players.length<2||R.players.some(p=>p.nat==null)?'disabled':''}>Start the game</button><button data-onleave style="flex:1">Close room</button></div>`:`<p class="note">Waiting for the host to start…</p><button data-onleave style="width:100%">Leave</button>`}`);
  const qi=$('#onq');if(qi){qi.oninput=()=>{const v=qi.value;lobby(msg);const n=$('#onq');n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}}
@@ -1488,7 +1680,7 @@ function hostData(c,m){const R=NET.room;if(m.t==='ping'){netSend(c,{t:'pong'});r
  if(m.t==='info?'){netSend(c,{t:'info',code:R.code,th:R.th,nats:R.players.map(p=>p.nat).filter(x=>x!=null).map(nm),n:R.players.length,started:R.started});setTimeout(()=>{if(!R.players.some(p=>p.id===c.peer))c.close()},500);return}
  if(m.t==='hello'){const back=R.started&&m.tok&&R.players.find(p=>p.tok===m.tok);
   if(back){const j=R.players.indexOf(back);back.id=c.peer;back.conn=c;NET.conns=NET.conns.filter(x=>x!==c&&x.peer!==c.peer);NET.conns.push(c);clearTimeout((NET.awayT||{})[j]);if(S&&S.netAway)delete S.netAway[j];netSend(c,{t:'you',idx:j});news(`Player ${j+1} (${nm(back.nat)}) is back!`);sendState();netTurnUI();return}
-  if(R.started||R.players.length>=4){netSend(c,{t:'full',started:R.started});return}if(!R.players.some(p=>p.id===c.peer)){R.players.push({nat:null,id:c.peer,tok:m.tok||null});NET.conns.push(c)}netSend(c,{t:'you',idx:R.players.findIndex(p=>p.id===c.peer)});lobbyPush();return}
+  if(R.started||R.players.length>=4){netSend(c,{t:'full',started:R.started});return}if(!R.players.some(p=>p.id===c.peer)){R.players.push({nat:null,id:c.peer,tok:m.tok||null,who:cleanWho(m.who)});NET.conns.push(c)}netSend(c,{t:'you',idx:R.players.findIndex(p=>p.id===c.peer)});lobbyPush();return}
  if(m.t==='pick'){const p=R.players.find(p=>p.id===c.peer);if(p&&p.nat==null&&!R.players.some(q=>q.nat===m.nat))p.nat=m.nat;lobbyPush();return}
  if(m.t==='state'){netAll(m,c);applyState(m);return}}
 function hostLeft(c){if(!NET)return;const R=NET.room;const j=R.players.findIndex(p=>p.id===c.peer);NET.conns=NET.conns.filter(x=>x!==c);if(j<0)return;if(R.players[j].conn&&R.players[j].conn!==c)return;
@@ -1507,7 +1699,7 @@ async function onJoin(id){try{await loadPJ()}catch(e){onlineMenu("Couldn't load 
  showModal('<h2>Joining…</h2>');let peer;try{peer=await newPeer()}catch(e){onlineMenu('Could not reach the online service.');return}
  let ok=false;const c=peer.connect(id,{reliable:true});
  peer.on('error',e=>{if(!ok){try{peer.destroy()}catch(_){}onlineMenu(e.type==='peer-unavailable'?'No room with that code. Check the code and try again.':'Could not join that room.')}});
- c.on('open',()=>{ok=true;NET={host:false,peer,conns:[c],idx:-1,room:null,rid:id,seen:Date.now()};netSend(c,{t:'hello',tok:TOK})});
+ c.on('open',()=>{ok=true;NET={host:false,peer,conns:[c],idx:-1,room:null,rid:id,seen:Date.now()};netSend(c,{t:'hello',tok:TOK,who:accWho()})});
  bindGuest(c)}
 function guestData(m){if(!NET)return;NET.seen=Date.now();if(m.t==='pong')return;
  if(m.t==='full'){onlineMenu(m.started?'That game already started.':'That room is full.');try{NET.peer.destroy()}catch(_){}NET=null;return}
@@ -1518,7 +1710,7 @@ function lostBar(){if(!NET||!NET.retrying){$('#lostbar')&&$('#lostbar').remove()
 async function retryJoin(){if(!NET||NET.host||!NET.retrying)return;
  if(Date.now()-NET.retrying>GRACE){const was=NET;NET=null;try{was.peer.destroy()}catch(_){}lostBar();$('#game').classList.remove('wait');showModal(`<h2>Disconnected</h2><p>We couldn't reach the game for 5 minutes.</p><button class="go" data-new style="width:100%">Back to start</button>`);return}
  lostBar();try{if(NET.peer.destroyed){NET.peer=await newPeer();NET.peer.on('error',()=>{})}else if(NET.peer.disconnected)NET.peer.reconnect();
-  const c=NET.peer.connect(NET.rid,{reliable:true});c.on('open',()=>{if(!NET)return;NET.conns=[c];NET.retrying=0;NET.seen=Date.now();lostBar();netSend(c,{t:'hello',tok:TOK})});bindGuest(c)}catch(e){}
+  const c=NET.peer.connect(NET.rid,{reliable:true});c.on('open',()=>{if(!NET)return;NET.conns=[c];NET.retrying=0;NET.seen=Date.now();lostBar();netSend(c,{t:'hello',tok:TOK,who:accWho()})});bindGuest(c)}catch(e){}
  setTimeout(()=>{if(NET&&NET.retrying)retryJoin()},5000)}
 // heartbeat: notice a sleeping computer or a dead connection
 setInterval(()=>{if(!NET)return;const now=Date.now();
@@ -1526,18 +1718,18 @@ setInterval(()=>{if(!NET)return;const now=Date.now();
  else for(const c of NET.conns.slice())if(c._seen&&now-c._seen>25000){c._seen=0;try{c.close()}catch(e){}hostLeft(c)}},8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET&&!NET.host&&!NET.retrying)netSend(NET.conns[0],{t:'ping'})});
 function onLeave(){if(!NET)return;try{NET.peer.destroy()}catch(e){}NET=null;$('#game').classList.remove('wait');closeModal();drawSetup()}
-function onStart(){const R=NET.room;R.started=true;theater=R.th;const list=R.players.map(p=>p.nat);closeModal();start(list[0],list);closeModal();sendState();netTurnUI(true)}
+function onStart(){const R=NET.room;R.started=true;theater=R.th;const list=R.players.map(p=>p.nat);closeModal();start(list[0],list);S.mpWho=R.players.map(p=>cleanWho(p.who));closeModal();sendState();netTurnUI(true)}
 function packState(){if(S.mp)mpSave(S.mp.cur);const base=TH_CACHE[TH.key].NAT.length;return {th:TH.key,seed,extra:NAT.slice(base),S:JSON.stringify(S,(k,v)=>v instanceof Set?{__set:[...v]}:v)}}
 function sendState(){if(!NET)return;netAll({t:'state',...packState()})}
 function applyState(m){const rev=v=>{if(typeof v==='string')return v.replace(/[<>"'`&]/g,'');if(v&&typeof v==='object'){if(Array.isArray(v.__set))return new Set(v.__set.map(rev));for(const k in v)v[k]=rev(v[k])}return v};
  const first=!S||!$('#game').classList.contains('on');if(NET&&NET.room)NET.room.started=true;
  if(first||TH.key!==m.th){theater=m.th;useTheater(theater)}NAT.length=TH_CACHE[m.th].NAT.length;for(const n of (m.extra||[]).slice(0,200)){const nn=String(n.n||'Rebels').replace(/[<>"'`&]/g,'').slice(0,40);NAT.push({n:nn,cap:n.cap|0,flag:procFlag(nn),rebel:1})}NN=NAT.length;seed=m.seed|0;
- S=rev(JSON.parse(m.S));fixOld(S);if(S.mp)mpLoad(S.mp.cur);
+ S=rev(JSON.parse(m.S));fixOld(S);if(S.mp)mpLoad(S.mp.cur);if(first&&NET&&S.mp)accStart(S.mp.list[NET.idx]);
  if(first){$('#setup').classList.remove('on');$('#game').classList.add('on');drawCountries();fit()}else buildFlags();
  for(const p of $('#countries').children)p._f=null;refresh();drawTray();sheet();home();netTurnUI(first)}
 const myTurn=()=>!NET||!S||!S.mp||S.mp.cur===NET.idx;
 function netTurnUI(first){if(!NET||!S||!S.mp)return;const w=!myTurn();$('#game').classList.toggle('wait',w);
- const p=S.mp.list[S.mp.cur];const aw=S.netAway&&S.netAway[S.mp.cur];$('#waitbar').innerHTML=w?`${flagIcon(p,26)} <span>Player ${S.mp.cur+1} (<b>${esc(nm(p))}</b>) ${aw?'lost connection. Waiting up to 5 minutes for them to come back…':'is playing…'} You are Player ${NET.idx+1} (${esc(nm(S.mp.list[NET.idx]))}).</span>`:'';
+ const p=S.mp.list[S.mp.cur];const aw=S.netAway&&S.netAway[S.mp.cur];$('#waitbar').innerHTML=w?`${flagIcon(p,26)} <span>${S.mpWho?whoTag(S.mpWho[S.mp.cur]):''}Player ${S.mp.cur+1} (<b>${esc(nm(p))}</b>) ${aw?'lost connection. Waiting up to 5 minutes for them to come back…':'is playing…'} You are Player ${NET.idx+1} (${esc(nm(S.mp.list[NET.idx]))}).</span>`:'';
  if(S.over){$('#game').classList.remove('wait');const L=S.mp.list.map((c,j)=>j).filter(j=>!S.mp.out.includes(j));showModal(`<h2>Game over</h2>${L.length===1?`<p>${flagIcon(S.mp.list[L[0]],42)} <b>Player ${L[0]+1} (${esc(nm(S.mp.list[L[0]]))}) wins!</b></p>`:''}<button class="go" data-new style="width:100%">New game</button>`);return}
  if(!w)showModal(`<h2>Your turn!</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(S.me,42)} <b>${esc(nm(S.me))}</b></p>${first&&S.turn===0?'<p class="note">You are Player '+(NET.idx+1)+'. Everyone takes turns. While others play, you can watch the map.</p>':''}<button class="go" data-close data-after="1" style="width:100%">Play</button>`);else if(first)closeModal()}
 // online pass: send the game to everyone instead of handing the device over
