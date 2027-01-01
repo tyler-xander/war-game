@@ -404,7 +404,7 @@ const BOOM=`<svg width="56" height="56" viewBox="0 0 20 20" aria-hidden="true" s
 
 // ================= globals per game =================
 let TH=null,T=[],NAT=[],N=0,NN=0,TOTAL=1;
-function useTheater(key){const b0=buildTheater(key);TH=Object.assign({},b0,{NAT:b0.NAT.map(n=>({...n}))});T=TH.T;NAT=TH.NAT;N=T.length;NN=NAT.length;TOTAL=T.reduce((s,c)=>s+c.a,0)}
+function useTheater(key){try{setEra(key)}catch(e){}const b0=buildTheater(key);TH=Object.assign({},b0,{NAT:b0.NAT.map(n=>({...n}))});T=TH.T;NAT=TH.NAT;N=T.length;NN=NAT.length;TOTAL=T.reduce((s,c)=>s+c.a,0)}
 const nat=n=>NAT.findIndex(x=>x.n===n);
 const nm=c=>c<0?'Neutral':NAT[c].n.replace('United States of America','USA').replace('Dem. Rep. Congo','DR Congo');
 const hue=i=>(i*137.508)%360;
@@ -616,7 +616,7 @@ function drop(k,i,from){
   if(full){S.reserve[k]=(S.reserve[k]||0)+1;toast('Sent to Reserve',`${T[i].n} is full, so your ${U[k].n} went to your Reserve.`)}
   else{S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}}
  else{if(full){toast('No room',`${T[i].n} is full (${used(i)}/${SLOTS[sizeOf(i)]}). Pick a territory with open slots.`);paint();return}S.reserve[k]--;S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}
- refresh();select(i);drawTray();
+ refresh();select(i);drawTray();setTimeout(()=>{try{fxDrop(i)}catch(e){}},30);
 }
 function pay(c){const g=Math.min(S.gold,c);S.gold-=g;S.usd=Math.round((S.usd-(c-g))*2)/2}
 const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
@@ -716,7 +716,7 @@ function attack(s,t){
  const st=S.stale.has(t),drafted=st?S.draft:0;const dec=provoke(t);
  const atk=wxAtk(s,t,power(s))+drafted/15*3;
  if(mine(s))S.units[s]=S.units[s].filter(k=>!U[k].mob);else clearBase(s);if(drafted)S.happy-=drafted/15;
- const r=fight(t,atk);if(r.res==='w')placeLeft(t,r.diff);
+ try{fxArrow(s,t)}catch(e){}const r=fight(t,atk);if(r.res==='w'){placeLeft(t,r.diff);setTimeout(()=>{try{fxConquer(t)}catch(e){}},350)}
  news(r.res==='w'?`You conquered ${T[t].n}! ${atk} − ${r.def} = ${r.diff}.`:r.res==='s'?`Stalemate at ${T[t].n}.`:`Your attack on ${T[t].n} failed (${atk} vs ${r.def}).`);
  const left=r.res==='w'?biggest(r.diff):[];const enc=encircle();
  showModal(`<h2>${{w:'Victory',s:'Stalemate',l:'Defeat'}[r.res]}</h2><p>${esc(T[s].n)} attacked ${esc(T[t].n)} (${sizeOf(t)}).</p><div class="math"><span>${atk}</span> − <span>${r.def}</span> = <span class="${r.res}">${r.diff}</span></div>
@@ -791,7 +791,7 @@ $('#endBtn').onclick=()=>{
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
  S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5;wxNextTurn()}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);mechTurn(ev);wasteTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);mechTurn(ev);wasteTurn(ev);collapseTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -837,6 +837,7 @@ function afterModal(){
  if(S.pendingJoin&&S.pendingJoin.length){const e=S.pendingJoin.shift();showModal(`<h2>History calls</h2><p>${esc(e.msg||'Your allies are going to war.')}</p><p>In real history, ${esc(nm(S.me))} went to war with <b>${e.vs.map(esc).join(', ')}</b> now. What do you do?</p><div class="row"><button class="red" data-join="${TH.events.indexOf(e)}" style="flex:1">Go to war</button><button data-close data-after="1" style="flex:1">Stay out</button></div>`);return}
  if(puppetPrompt())return;
  if(S.demand){const q=S.demand;S.demand=null;S.pendDemand=q;showModal(`<h2>${esc(nm(q.m))} demands</h2><p>Your master wants <b>${q.gold} Gold</b>${S.gold<q.gold?` (you don't have it, so they'll take ${q.inf} Infantry instead)`:''}.</p><p class="note">Refusing makes your people happy, but your master may take a state as punishment.</p><div class="row"><button class="go" data-paydemand style="flex:1">Obey</button><button class="red" data-refusedemand style="flex:1">Refuse</button></div>`);return}
+ if(S.crisis&&S.owner.includes(S.crisis.c)&&!isWar(S.me,S.crisis.c)){showModal(crisisHTML());return}S.crisis=null;
  if(S.calm>=2){S.calm=0;askPublic()}
  else if(feat('petition')&&S.petTurn!==S.turn&&rnd()<.3){S.petTurn=S.turn;askPublic()}
 }
@@ -999,8 +1000,8 @@ window.__wg=()=>({S,T,NAT,sources,select,drop});
 // ================= game modes: Simple / Normal / Complex (v3.17) =================
 const MODES={
  simple:{n:'🟢 Simple',t:'Just war: buy troops, attack, make factories, alliances and peace. No weather, no People, no buildings in other nations, no spies, trade, technology or blockades.',f:[]},
- normal:{n:'🟡 Normal',t:'Adds seasons and weather, Cities and People, Ports with trade routes, technology, and questions from your people.',f:['weather','people','trade','tech','petition']},
- complex:{n:'🔴 Complex',t:'Everything! Also disasters, buildings in other nations and dependence, spies, blockades and invading from your cities.',f:['weather','disaster','people','abroad','spy','trade','tech','blk','petition']}};
+ normal:{n:'🟡 Normal',t:'Adds seasons and weather, Cities and People, Ports with trade routes, technology, questions from your people, rebellions and news crises.',f:['weather','people','trade','tech','petition','collapse']},
+ complex:{n:'🔴 Complex',t:'Everything! Also disasters, buildings in other nations and dependence, spies, blockades and invading from your cities.',f:['weather','disaster','people','abroad','spy','trade','tech','blk','petition','collapse']}};
 const feat=k=>{const m=(S&&S.mode)||'complex';return MODES[m].f.includes(k)};
 const ORD=()=>ORDER.filter(k=>k!=='city'||feat('people'));
 let modeCb=null;
@@ -1022,6 +1023,76 @@ setInterval(()=>{if(!S||S.tleft==null||S.over||document.hidden||!$('#game').clas
  if(S.tleft<=0){S.over=true;const pct=goalPct(),sc=Math.round(pct*100);news(`⏱ Time's up! Score ${sc}.`);try{const a=accOn();if(a){if(myT().length>a.best)a.best=myT().length;accPoints(Math.round(pct*2))}}catch(e){}
   try{saveGame&&saveGame()}catch(e){}
   showModal(`<h2>⏱ Time's up!</h2><p>You hold <b>${pct.toFixed(1)}%</b> of the world with <b>${myT().length}</b> territories.</p><div class="big">Score: ${sc}</div><p class="note">Your score is how much of the world you hold (puppets count). Try to beat it next time!</p><button class="go" data-new style="width:100%">New game</button>`)}},1000);
+
+// ================= era themes + living map (v3.24) =================
+(()=>{const st=document.createElement('style');st.textContent=`
+/* ---- WWI: aged paper map, dark ink, typewriter ---- */
+body[data-era=ww1]{--bg:#cdb98f;--panel:#2b2216;--panel2:#3a2e1e;--line:#5c4a30;--ink:#f4e8cc;--dim:#cbb892;--me:#e0b25c;--gold:#f0c060;font-family:"Courier New",Courier,monospace}
+body[data-era=ww1] h1,body[data-era=ww1] h2,body[data-era=ww1] h3{font-family:"Courier New",Courier,monospace;letter-spacing:.02em}
+body[data-era=ww1] #mapwrap{background:radial-gradient(ellipse at 30% 20%,#e8d9b5,#cdb98f 55%,#a88f62)}
+body[data-era=ww1] #countries{filter:sepia(.65) saturate(.75) brightness(.98) contrast(1.05)}
+body[data-era=ww1] #map path.cb{stroke:#2b1a08}
+body[data-era=ww1] #map path.c{stroke:#3b2810;stroke-opacity:.35}
+body[data-era=ww1] #modal{background:linear-gradient(#f1e4c3,#e2cfa2);color:#2a1d0c;box-shadow:0 10px 40px #000a}
+body[data-era=ww1] #modal .note,body[data-era=ww1] #modal small{color:#5a4525}
+body[data-era=ww1] #modal .log p{border-color:#b89f70}
+body[data-era=ww1] #modal button{background:#d8c49a;color:#2a1d0c;border-color:#8a6d3c}
+body[data-era=ww1] #modal button.go{background:#6b4a1c;color:#f4e8cc}
+body[data-era=ww1] #modal button.red{background:#8a2a1a;color:#f4e8cc}
+/* ---- WWII: olive-drab war table, manila dossier tabs, muted watercolor ---- */
+body[data-era=ww2]{--bg:#4a5a36;--panel:#2f3524;--panel2:#3b4230;--line:#59623f;--ink:#efe9d2;--dim:#c2bc98;--me:#e3c770;--gold:#f0cf6a}
+body[data-era=ww2] #mapwrap{background:radial-gradient(ellipse at 50% 40%,#5b6b43,#3c4a2b 70%,#2a331f)}
+body[data-era=ww2] #countries{filter:saturate(.55) brightness(1.1) contrast(.95)}
+body[data-era=ww2] #map path.cb{stroke:#1d2112}
+body[data-era=ww2] #tabs button,body[data-era=ww2] #tBuild,body[data-era=ww2] #tRes{background:#d9c08a;color:#3a2e12;border-radius:10px 10px 0 0;border-color:#a88c4c}
+body[data-era=ww2] #tBuild.sel,body[data-era=ww2] #tRes.sel{background:#f0dca4;box-shadow:0 -2px 0 #a88c4c inset}
+body[data-era=ww2] #modal{background:linear-gradient(#efdeb0,#dcc68f);color:#2e2410;border-top:14px solid #c9ad6c}
+body[data-era=ww2] #modal .note,body[data-era=ww2] #modal small{color:#5a4a22}
+body[data-era=ww2] #modal .log p{border-color:#b9a266}
+body[data-era=ww2] #modal button{background:#cdb77c;color:#2e2410;border-color:#8c7336}
+body[data-era=ww2] #modal button.go{background:#4d5a2f;color:#f3ecd0}
+body[data-era=ww2] #modal button.red{background:#7e2b1b;color:#f3ecd0}
+/* ---- Cold War: dark navy radar, glowing cyan borders, phosphor green ---- */
+body[data-era=cold]{--bg:#0B101B;--panel:#0d1624;--panel2:#13203a;--line:#1d3350;--ink:#c9f7d8;--dim:#7fb59a;--me:#22C55E;--gold:#22C55E;font-family:ui-monospace,Menlo,Consolas,monospace}
+body[data-era=cold] h1,body[data-era=cold] h2,body[data-era=cold] h3{color:#22C55E;text-shadow:0 0 8px #22c55e88}
+body[data-era=cold] #mapwrap{background:#0B101B;position:relative}
+body[data-era=cold] #countries{filter:saturate(.5) brightness(.75)}
+body[data-era=cold] #map path.cb{stroke:#06B6D4;filter:drop-shadow(0 0 2px #06B6D4)}
+body[data-era=cold] #map path.c{stroke:#06B6D4;stroke-opacity:.18}
+body[data-era=cold] #mapwrap:after{content:'';position:absolute;inset:-60%;background:conic-gradient(from 0deg,#22c55e00 0deg,#22c55e22 20deg,#22c55e00 40deg);animation:radar 6s linear infinite;pointer-events:none}
+body[data-era=cold] #modal{box-shadow:0 0 0 1px #06B6D4,0 0 24px #06b6d455}
+@keyframes radar{to{transform:rotate(360deg)}}
+/* ---- living map ---- */
+#fx *{pointer-events:none}
+.fx-ring{fill:none;stroke:#ffd34d;transform-box:fill-box;transform-origin:center;animation:fxring 1s ease-out forwards}
+@keyframes fxring{0%{transform:scale(.2);opacity:1;stroke-width:3px}100%{transform:scale(2.6);opacity:0;stroke-width:.5px}}
+.fx-spark{fill:#ffef9a;transform-box:fill-box;transform-origin:center;animation:fxspark .8s ease-out forwards}
+@keyframes fxspark{0%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+.fx-arrow{fill:none;stroke:#ff5a3c;stroke-linecap:round;stroke-dasharray:6 4;animation:fxdash .4s linear infinite,fxfade 1.4s forwards}
+@keyframes fxdash{to{stroke-dashoffset:-10}}@keyframes fxfade{0%,70%{opacity:1}100%{opacity:0}}
+#map path.fx-pulse{animation:fxpulse .45s ease-in-out 4 alternate}
+@keyframes fxpulse{from{stroke:#ffd34d;stroke-width:.4}to{stroke:#fff;stroke-width:2.2;stroke-opacity:1}}
+.fx-drop{fill:none;stroke:var(--me);transform-box:fill-box;transform-origin:center;animation:fxring .6s ease-out forwards}
+#tokg{filter:drop-shadow(0 1.5px 1.2px rgba(0,0,0,.55))}
+.wxt{transform-box:fill-box;transform-origin:center}
+.wx-rain,.wx-storm{animation:wxdrift 3s ease-in-out infinite alternate}
+.wx-snow{animation:wxsnow 2.4s linear infinite}
+.wx-heat{animation:wxheat 1.6s ease-in-out infinite alternate}
+@keyframes wxdrift{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+@keyframes wxsnow{0%{transform:translateY(-3px);opacity:.3}50%{opacity:1}100%{transform:translateY(3px);opacity:.3}}
+@keyframes wxheat{from{opacity:.5}to{opacity:1}}`;document.head.appendChild(st)})();
+function setEra(key){document.body.dataset.era=key||'world'}
+const NS='http://www.w3.org/2000/svg';
+function fxLayer(){let g=document.getElementById('fx');if(!g){g=document.createElementNS(NS,'g');g.id='fx';document.getElementById('vp').appendChild(g)}return g}
+function fxAdd(html,ms){const g=fxLayer();const w=document.createElementNS(NS,'g');w.innerHTML=html;g.appendChild(w);setTimeout(()=>w.remove(),ms||1500)}
+const fxR=()=>Math.max(1.2,6/Math.max(1,(typeof V!=='undefined'?V.k:4)));
+function fxPulse(i){const p=document.getElementById('countries').children[i];if(!p)return;p.classList.remove('fx-pulse');void p.getBBox;p.classList.add('fx-pulse');setTimeout(()=>p.classList.remove('fx-pulse'),1900)}
+function fxConquer(i){const c=T[i],r=fxR();let h=`<circle class="fx-ring" cx="${c.x}" cy="${c.y}" r="${r*1.5}"/><circle class="fx-ring" cx="${c.x}" cy="${c.y}" r="${r}" style="animation-delay:.15s"/>`;
+ for(let k=0;k<10;k++){const a=k/10*Math.PI*2,d=r*3.5;h+=`<circle class="fx-spark" cx="${c.x}" cy="${c.y}" r="${r*.35}" style="--dx:${(Math.cos(a)*d).toFixed(2)}px;--dy:${(Math.sin(a)*d).toFixed(2)}px"/>`}
+ fxAdd(h,1300);fxPulse(i)}
+function fxArrow(s,t){const a=T[s],b=T[t],mx=(a.x+b.x)/2,my=(a.y+b.y)/2-Math.hypot(b.x-a.x,b.y-a.y)*.25,r=fxR();
+ fxAdd(`<path class="fx-arrow" d="M${a.x} ${a.y}Q${mx} ${my} ${b.x} ${b.y}" stroke-width="${r*.5}"/><circle cx="${b.x}" cy="${b.y}" r="${r*.6}" fill="#ff5a3c" class="fx-ring"/>`,1500)}
+function fxDrop(i){const c=T[i],r=fxR();fxAdd(`<circle class="fx-drop" cx="${c.x}" cy="${c.y}" r="${r}" stroke-width="${r*.35}"/>`,700);fxPulse(i)}
 
 // ================= v3.7: People, labor trades, demolish and scrap =================
 const PORT_PEOPLE=20,PORT_GOLD=15,PERSON_CASH=0.5,TRADE_HAPPY=7,FACTORY_PEOPLE=15,REFUND=.75;
@@ -1468,6 +1539,52 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(!c){showModal(shopHTML('That code does nothing. 🤔'));return}if(S.cheats.includes(v)){showModal(shopHTML('You already used that code this game.'));return}
  S.cheats.push(v);S.gold+=c.g;news(`🔑 Secret code: ${c.t}`);refresh();drawTray();showModal(shopHTML(`🔑 Secret code worked: ${c.t}`))},true);
 
+// ================= collapse & brinkmanship (v3.24) =================
+// 1) Rebellions: an unhappy, over-stretched empire splinters
+const conquered=()=>myT().filter(i=>T[i].c!==S.me&&i!==capital());
+function stretch(){const n=conquered().length;if(S.happy>=0||n<6)return 0;return Math.min(.5,.08+(-S.happy)*.02+n*.004)}
+function splinter(ev){const cq=conquered();const by={};for(const i of cq)(by[T[i].c]=by[T[i].c]||[]).push(i);
+ const c=+Object.keys(by).sort((a,b)=>by[b].length-by[a].length)[0];let pool=by[c];if(!pool||!pool.length)return;
+ const start=pool[ri(0,pool.length-1)],grp=[start];let q=[start];while(q.length&&grp.length<5){const nx=[];for(const a of q)for(const b of T[a].nb)if(pool.includes(b)&&!grp.includes(b)&&grp.length<5){grp.push(b);nx.push(b)}q=nx}
+ const base=NAT[c]&&!NAT[c].rebel?NAT[c].n:T[start].n;const name=S.owner.includes(c)?rebelName(T[start].n):'Free '+base;
+ const idx=NAT.length;NAT.push({n:name,cap:start,flag:procFlag(name),rebel:1});NN=NAT.length;
+ S.master.push(-1);S.subj.push(null);const a=4+grp.length*2;S.army.push(a);S.army0.push(a);S.quiet[idx]=0;
+ for(const g of grp){const lost=S.units[g].filter(k=>U[k].f==='M').length;S.owner[g]=idx;S.flips[g]++;S.units[g]=[];S.def[g]=Math.max(3,2+lost+ri(0,2));if(S.flv)delete S.flv[g]}
+ S.war.add(idx);$('#flagdefs').insertAdjacentHTML('beforeend',flagPat(idx));S.newFlags=S.newFlags||[];S.newFlags.push(idx);
+ ev.push(`🔥 REBELLION! Your people are unhappy and your empire is stretched too thin. ${grp.map(g=>T[g].n).join(', ')} broke away as ${name}. They are at war with you.`);
+ setTimeout(()=>{try{grp.forEach(fxConquer)}catch(e){}},600)}
+function collapseTurn(ev){if(!feat('collapse'))return;const p=stretch();
+ if(p&&rnd()<p)splinter(ev);else if(p)ev.push(`⚠️ Your empire is stretched thin (${conquered().length} conquered lands) and your people are unhappy. Raise Happy above 0, or regions may rebel!`);
+ crisisRoll()}
+
+// 2) News crises: a red line you must answer
+function crisisRoll(){if(S.crisis||S.mp||rnd()>.12)return;
+ const nb=new Set();for(const i of myT())for(const j of T[i].nb){const o=S.owner[j];if(o>=0&&o!==S.me&&!isWar(S.me,o)&&!allies(o,S.me)&&S.master[o]!==S.me&&!isHuman(o))nb.add(o)}
+ const list=[...nb].filter(o=>S.owner.filter(x=>x===o).length>=3);if(!list.length)return;const c=list[ri(0,list.length-1)];
+ const mineNear=myT().filter(i=>i!==capital()&&T[i].nb.some(j=>S.owner[j]===c));const took=mineNear.filter(i=>T[i].c===c);
+ const t=(took.length?took:mineNear)[0];if(t==null)return;
+ const kind=took.length?'land':rnd()<.5?'troops':'gold';S.crisis={c,t,kind,turn:S.turn}}
+const HEAD=[(c,t)=>`BREAKING: ${nm(c)} masses troops on the border!`,(c,t)=>`RED LINE: ${nm(c)} issues an ultimatum!`,(c,t)=>`CRISIS: ${nm(c)} threatens war!`];
+function crisisHTML(){const {c,t,kind}=S.crisis,b=blocOf(S.me),g=Math.min(15,Math.max(5,Math.round(S.gold*.2)));
+ const ask=kind==='land'?`give back <b>${esc(T[t].n)}</b>, which you took from them`:kind==='troops'?`pull every soldier out of <b>${esc(T[t].n)}</b>`:`pay them <b>${g} Gold</b> for "border damages"`;
+ const myA=myT().reduce((s,i)=>s+power(i),0),their=S.army[top(c)]||5,bluff=Math.round(100*Math.max(.15,Math.min(.85,.4+(myA>their?.25:-.1)+(S.happy>10?.05:0))));
+ return `<p class="note" style="margin:0">📰 News crisis</p><h2>${esc(HEAD[S.turn%3](c,t))}</h2><p style="display:flex;gap:10px;align-items:center">${flagIcon(c,36)}<span>${esc(nm(c))} demands that you ${ask}, or they declare war.</span></p>
+ <div style="display:flex;flex-direction:column;gap:8px">
+ <button class="red" data-crisis="bluff" style="text-align:left;padding:8px 12px"><b>😤 Stand firm</b> (bluff)<br><small>${bluff}% they back down: +3 Happy. If not: war with ${esc(nm(c))}.</small></button>
+ ${b?`<button data-crisis="allies" ${S.gold+S.usd<5?'disabled':''} style="text-align:left;padding:8px 12px"><b>🤝 Call the ${esc(b)}</b> (5 money)<br><small>75% your allies scare them off: +2 Happy. If not: war, with your allies beside you.</small></button>`:''}
+ <button data-crisis="back" style="text-align:left;padding:8px 12px"><b>🏳 Back down</b><br><small>Do what they ask. No war, but −3 Happy.</small></button></div>`}
+function crisisAnswer(how){const x=S.crisis;if(!x)return;S.crisis=null;const {c,t,kind}=x,g=Math.min(15,Math.max(5,Math.round(S.gold*.2)));let msg='';
+ const myA=myT().reduce((s,i)=>s+power(i),0),their=S.army[top(c)]||5;
+ const war=()=>{const tt=S.owner.findIndex(o=>o===c);if(tt>=0){const dec=provoke(tt);return dec}return []};
+ if(!S.owner.includes(c)){closeModal(true);return}
+ if(how==='bluff'){if(rnd()<Math.max(.15,Math.min(.85,.4+(myA>their?.25:-.1)+(S.happy>10?.05:0)))){S.happy+=3;msg=`😤 You stood firm and ${nm(c)} backed down! +3 Happy.`}else{const d=war();msg=`💥 ${nm(c)} called your bluff. War! ${d.length>1?d.slice(1).map(nm).join(', ')+' joined them.':''}`}}
+ else if(how==='allies'){pay(5);if(rnd()<.75){S.happy+=2;msg=`🤝 Your allies lined up with you and ${nm(c)} backed down! +2 Happy.`}else{const d=war();const b=blocOf(S.me);if(b)for(const a of S.blocs[b])if(a!==S.me&&!isHuman(a))addWar(a,c);msg=`💥 ${nm(c)} attacked anyway. War! Your allies in the ${b} are fighting with you.`}}
+ else{S.happy-=3;if(kind==='land'&&S.owner[t]===S.me){for(const k of S.units[t])if(U[k].f==='M')S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=[];S.owner[t]=c;S.def[t]=3}
+  else if(kind==='troops'){for(const k of S.units[t].filter(k=>U[k].f==='M'))S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=S.units[t].filter(k=>U[k].f!=='M')}else{pay(Math.min(g,S.gold+S.usd))}
+  msg=`🏳 You backed down to ${nm(c)}. −3 Happy.`}
+ news(msg);refresh();drawTray();paint();showModal(`<h2>${msg.startsWith('💥')?'War!':'Crisis over'}</h2><p>${esc(msg)}</p><button class="go" data-close data-after="1" style="width:100%">OK</button>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||b.dataset.crisis==null)return;e.stopPropagation();crisisAnswer(b.dataset.crisis)},true);
+
 // ================= player accounts (session only, v3.15) =================
 // Kept in sessionStorage: gone when the game/app is closed. Nothing leaves the device (except name+flag shown in online rooms).
 const RANKS=[['Private',0],['Sergeant',50],['Captain',150],['General',350],['Emperor',700]];
@@ -1625,7 +1742,7 @@ function forecastHTML(){wxInit();const near=new Set();for(const i of myT()){near
  <div class="sub">Near you next turn</div><div class="log">${b.map(row).join('')||'<p>Calm weather expected.</p>'}</div>
  <p class="note">Rare disasters can hit your land: 🌀 hurricanes on the coast, 🏜️ droughts, 🌊 floods, and sometimes a 🌾 good harvest.</p><button class="go" data-close style="width:100%;margin-top:12px">Close</button>`}
 $('#wxBtn').onclick=()=>{if(S&&!S.over)showModal(forecastHTML())};
-function wxTokens(sc){wxInit();return Object.entries(S.wx).map(([i,k])=>{const c=T[+i];return `<text x="${c.x}" y="${c.y-9*sc}" font-size="${13*sc}" text-anchor="middle" pointer-events="none" opacity=".9">${WX[k][0]}</text>`}).join('')}
+function wxTokens(sc){wxInit();if(!feat('weather'))return '';return Object.entries(S.wx).map(([i,k])=>{const c=T[+i];return `<text class="wxt wx-${k}" x="${c.x}" y="${c.y-9*sc}" font-size="${13*sc}" text-anchor="middle" pointer-events="none" opacity=".9">${WX[k][0]}</text>`}).join('')}
 
 // ---------- invade from your City in another nation ----------
 function cityInvadeHTML(i){const me=S.abroad.find(e=>e.t===i&&e.o===S.me&&e.k==='city');if(!me)return '';const p=S.people||0,lost=Math.ceil(p*.34),go=p-lost;
@@ -1951,6 +2068,7 @@ const HOW=[
  ['🕵 Spies',`<p>You need a <b>City in their nation</b>. Tap their land, then send a spy for <b>5 People</b>:</p><div class="log"><p>👀 Peek at their army</p><p>💰 Steal Gold</p><p>🏭 Make them 7% more dependent</p></div><p>One spy per nation each turn. There's a <b>1 in 4</b> chance the spy gets caught (−7 Happy).</p>`],
  ['🔬 Technology',`<p>At the bottom of the Shop. Pay once, and it's ready in <b>2 turns</b>. One at a time.</p><div class="log"><p>❄️ <b>Snow gear</b> (20): winter doesn't hurt your attacks</p><p>🏭 <b>Better Factories</b> (25): +50% Gold from Factories and Ports</p><p>⛈️ <b>Storm ships</b> (20): Battleships attack in storms</p></div>`],
  ['🚢 Blockades',`<p>At war with a nation by the sea? Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
+ ['🔥 Rebellions and crises',`<p><b>Big empires can fall apart!</b> If you hold lots of conquered land (6 or more) and your Happiness drops below 0, regions can <b>rebel</b> and split off as a new country at war with you.</p><p>📰 <b>News crises:</b> sometimes a neighbour draws a red line: give back land, pull out troops or pay, or it's war. You can:</p><div class="log"><p>😤 <b>Stand firm</b>: bluff. A strong army makes them more likely to back down.</p><p>🤝 <b>Call your alliance</b>: 75% they back down. If not, your allies fight with you.</p><p>🏳 <b>Back down</b>: no war, but −3 Happy.</p></div><p class="note">Normal and Complex modes only.</p>`],
  ['🌦️ Weather',`<p>Turns switch between ☀️ <b>summer</b> and ❄️ <b>winter</b>. In winter, attacks into cold northern land are weaker. Canada is the hardest to invade!</p><div class="log"><p>🌧️ Mud: tanks fight at half power</p><p>🌨️ Snow: no paratroopers</p><p>⛈️ Sea storm: no battleships</p><p>🔥 Heat: attacks 20% weaker</p></div><p>Press 🌦️ for the forecast. Watch out for hurricanes, droughts and floods!</p>`],
  ['👤 Players and friends',`<p>On the start screen press <b>Make a player</b>: pick a pretend name, design a flag and choose your land color. Players last until you close the game.</p><p>Earn points to rank up: Private → Sergeant → Captain → General → Emperor. Win <b>medals</b> too!</p><p>👥 <b>Players</b> lets 2 to 4 people take turns on one device. 🌐 <b>Play online with friends</b> makes a room your friends join with a code.</p><p class="note">Your game saves by itself. Press Continue to keep playing.</p>`]];
 let howPage=0;
