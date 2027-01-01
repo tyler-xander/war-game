@@ -2472,6 +2472,128 @@ howBtn();
 // first visit: show it once by itself
 try{if(!localStorage.getItem('wgHow')&&!localStorage.getItem(SAVEKEY))setTimeout(()=>{if(!$('#ovl').classList.contains('on')&&$('#setup').classList.contains('on'))showHow(0)},600)}catch(e){}
 
+// ================= learning help: tutorial, tips, what's new, NEW dots, ❓ help, hold hints, short guide (v3.35) =================
+const WG_VER=3.35;
+const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const fresh0=!LS.g('wgHow')&&!LS.g(SAVEKEY);// brand new player on this device
+if(!LS.g('wgFirst'))LS.s('wgFirst',fresh0?String(WG_VER):'3');
+(()=>{const st=document.createElement('style');st.textContent=`
+.newdot{position:relative}.newdot::after{content:'NEW';position:absolute;top:-7px;right:-6px;background:#e23;color:#fff;font:700 9px Inter,sans-serif;padding:2px 4px;border-radius:6px;pointer-events:none;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+#tutBox{position:absolute;left:8px;right:56px;top:8px;z-index:7;background:rgba(12,18,28,.96);border:2px solid var(--gold);border-radius:14px;padding:10px 12px;color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#tutBox b{color:var(--gold)}#tutBox .tb{display:flex;gap:6px;margin-top:8px}#tutBox button{padding:4px 10px;min-height:32px;font-size:13px}
+.tutGlow{animation:tutG 1s ease-in-out infinite;outline:3px solid var(--gold);outline-offset:2px}@keyframes tutG{50%{outline-color:transparent}}#game:has(#sheet.on) #tutBox{right:98px}#zoom{z-index:8}
+#holdTip{position:fixed;z-index:60;max-width:240px;background:#111;color:#fff;border:1px solid var(--gold);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.3;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+.qhelp{position:absolute;top:10px;right:46px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;font-size:16px}
+.gpic{display:block;margin:6px auto 10px;max-width:100%}`;document.head.appendChild(st)})();
+
+// ---------- 8. shorter How to play: 5 pages with pictures ----------
+const PIC={
+ goal:`<svg class="gpic" width="260" height="90" viewBox="0 0 260 90"><circle cx="45" cy="45" r="36" fill="#2a6fb0"/><path d="M22 35q12-14 26-6t14 12-10 14-18 4-12-24zM52 58q10-4 16 4t-8 14-8-18z" fill="#4caf50"/><rect x="95" y="34" width="150" height="22" rx="11" fill="#333"/><rect x="95" y="34" width="84" height="22" rx="11" fill="#e4b548"/><line x1="170" y1="26" x2="170" y2="64" stroke="#fff" stroke-width="3"/><text x="170" y="82" fill="#fff" font-size="12" text-anchor="middle">your goal</text><text x="120" y="50" font-size="13" font-weight="700" fill="#111">You</text></svg>`,
+ map:`<svg class="gpic" width="260" height="100" viewBox="0 0 260 100"><path d="M20 20h80l10 30-20 40H25z" fill="#c0392b" stroke="#000" stroke-width="3"/><path d="M100 20h70l15 35-25 35H90l20-40z" fill="#2e86de" stroke="#000" stroke-width="3"/><path d="M170 20h70v70h-80l25-35z" fill="#7f8c8d" stroke="#000" stroke-width="3"/><text x="55" y="58" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">YOU</text><text x="140" y="58" fill="#fff" font-size="12" text-anchor="middle">enemy</text><text x="120" y="92" font-size="26">👆</text></svg>`,
+ army:()=>`<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px;font-size:14px"><span style="padding:6px 10px;border:2px solid var(--hot,#e4572e);border-radius:10px">Shop</span>→<span style="display:flex;gap:2px">${tokSvg('inf')}${tokSvg('tank')}</span>→<span style="padding:6px 10px;background:#c0392b;border:2px solid #000;border-radius:10px;color:#fff">your land</span></div>`,
+ attack:`<svg class="gpic" width="260" height="100" viewBox="0 0 260 100"><rect x="15" y="25" width="90" height="60" rx="8" fill="#c0392b" stroke="#000" stroke-width="3"/><rect x="155" y="25" width="90" height="60" rx="8" fill="#2e86de" stroke="#000" stroke-width="3"/><text x="60" y="52" fill="#fff" font-size="13" text-anchor="middle">power</text><text x="60" y="74" fill="#fff" font-size="22" font-weight="800" text-anchor="middle">8</text><text x="200" y="52" fill="#fff" font-size="13" text-anchor="middle">defense</text><text x="200" y="74" fill="#fff" font-size="22" font-weight="800" text-anchor="middle">5</text><path d="M110 55h36" stroke="#e4b548" stroke-width="6"/><path d="M146 45l12 10-12 10z" fill="#e4b548"/><text x="130" y="18" fill="#e4b548" font-size="13" font-weight="700" text-anchor="middle">8 &gt; 5 = yours!</text></svg>`,
+ turn:`<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px;font-size:14px"><span style="font-size:26px">💰</span><span>Gold every turn</span><span class="go" style="padding:6px 12px;border-radius:10px;background:var(--go,#3a7);color:#fff">End turn ▸</span></div>`};
+const GUIDE=[
+ ['🎯 Win the world',()=>PIC.goal+`<p>You lead a nation. Take enough of the world to reach your <b>goal</b> and you win.</p><p>Pick a map, a nation and a mode: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> or 🔴 <b>Complex</b> (everything).</p>`],
+ ['🗺️ Tap the map',()=>PIC.map+`<p><b>Tap</b> any land. The panel at the bottom shows what you can do there.</p><p>Pinch or use <b>+ / −</b> to zoom. Drag to move.</p>`],
+ ['🪖 Get an army',()=>PIC.army()+`<p>Buy troops in the <b>Shop</b>. They wait in your <b>Reserve</b>. <b>Drag</b> them onto your land.</p>`],
+ ['⚔️ Attack',()=>PIC.attack+`<p>Tap your land, tap the enemy next to it, press <b>Attack</b>. If your power is bigger than their defense, the land is yours.</p><p>Not at war yet? Declare war in <b>Diplomacy</b>.</p>`],
+ ['💰 Turns and help',()=>PIC.turn+`<p>Each turn you get Gold. Press <b>End turn</b> when you're done, then read the news.</p><p>Stuck? Tap <b>💡</b> for a tip, <b>❓</b> in any menu for help, or <b>hold</b> any button to see what it does.</p>`]];
+let gPage=0;
+function guideHTML(){const [t,b]=GUIDE[gPage];const last=gPage===GUIDE.length-1;
+ return `<p class="note" style="margin:0">How to play · ${gPage+1} of ${GUIDE.length}</p><h2 style="margin-top:4px">${t}</h2>${b()}
+ ${last?`<div class="sub">📚 More help</div><div class="chips">${HOW.map((h,j)=>`<button data-howtopic="${j}">${esc(h[0])}</button>`).join('')}</div>`:''}
+ <div class="row" style="margin-top:10px"><button data-gdgo="${gPage-1}" style="flex:1" ${gPage?'':'disabled'}>← Back</button>${last?`<button class="go" data-close style="flex:1">Let's play!</button>`:`<button class="go" data-gdgo="${gPage+1}" style="flex:1">Next →</button>`}</div>`}
+showHow=function(p){gPage=0;showModal(guideHTML());LS.s('wgHow','1')};
+function howTopic(j,back){const [t,b]=HOW[j];showModal(`<p class="note" style="margin:0">Help</p><h2 style="margin-top:4px">${t}</h2>${typeof b==='function'?b():b}<div class="row" style="margin-top:10px"><button data-howall style="flex:1">📚 All help</button><button class="go" data-close style="flex:1">Got it</button></div>`)}
+function howAll(){showModal(`<h2>📚 Help</h2><div class="chips">${HOW.map((h,j)=>`<button data-howtopic="${j}">${esc(h[0])}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button data-gdgo="0" style="flex:1">📖 Quick guide</button><button class="go" data-close style="flex:1">Close</button></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.gdgo!=null){gPage=Math.max(0,Math.min(GUIDE.length-1,+d.gdgo));showModal(guideHTML())}
+ else if(d.howtopic!=null)howTopic(+d.howtopic);
+ else if(b.hasAttribute('data-howall'))howAll();
+ else if(b.classList.contains('qhelp'))howTopic(+d.q);
+ else return;e.stopPropagation();const m=$('#modal');if(m)m.scrollTop=0},true);
+
+// ---------- 7. ❓ help inside menus ----------
+const QMAP=[[/shop/i,'🪖 Your army'],[/diplomacy|alliance|war with/i,'🤝 Diplomacy'],[/peace/i,'🤝 Diplomacy'],[/pact|threat/i,'🤝 Pacts'],[/sea|fleet|ocean|naval/i,'🌊 Sea'],[/space satellite|🛰/i,'🛰'],[/factory|mineral/i,'🏭 Factories'],[/blockade/i,'🚢 Blockades'],[/chat/i,'💬'],[/weather|forecast/i,'🌦️'],[/plan/i,'⚔️ Attacking'],[/crisis|demand|rebel/i,'🔥'],[/trade/i,'⚓'],[/tech/i,'🔬'],[/people|money|gold/i,'💰'],[/player|rank|medal/i,'👤'],[/pass/i,'👥']];
+const howIdx=k=>HOW.findIndex(h=>h[0].includes(k));
+const _showModalL=showModal;showModal=function(h){_showModalL(h);try{const m=$('#modal');if(!$('#game').classList.contains('on')||m.querySelector('[data-gdgo],[data-howtopic],[data-howgo]'))return;const t=(m.querySelector('h2')||{}).textContent||'';if(!t)return;const q=QMAP.find(([r])=>r.test(t));if(!q)return;const j=howIdx(q[1]);if(j<0)return;m.style.position='relative';const b=document.createElement('button');b.className='qhelp';b.dataset.q=j;b.textContent='❓';b.setAttribute('aria-label','Help for this');m.prepend(b)}catch(e){}};
+const _sheetL=sheet;sheet=function(){const r=_sheetL.apply(this,arguments);try{const s=$('#sheet');if(s&&s.classList.contains('on')&&!s.querySelector('.qhelp')){s.style.position=s.style.position||'';const b=document.createElement('button');b.className='qhelp';b.style.cssText='position:absolute;top:6px;right:6px;z-index:2';b.dataset.q=howIdx('⚔️ Attacking');b.textContent='❓';s.appendChild(b)}}catch(e){}return r};
+
+// ---------- 9. press and hold any button ----------
+const TIPS={shopBtn:'Buy troops, buildings and technology.',logBtn:'Read the news and what happened.',warBtn:'Wars, allies, peace talks and pacts.',endBtn:'Finish your turn. Half a year goes by.',focusBtn:'Your national focus: a bonus you picked.',flagBtn:'Switch the map: flags, colors or terrain.',wxBtn:'Weather forecast.',planBtn:'Draw battle plan arrows.',zin:'Zoom in.',zout:'Zoom out.',zhome:'Go to your capital.',tipBtn:'Get a tip for what to do now.',chatBtn:'Chat with other players (both must say yes).',deploy:'Start the game with your nation.',onlineBtn:'Play with friends on other devices.',tBuild:'Things you can build.',tRes:'Troops waiting to be placed. Drag them onto your land.',howBtn:'How to play guide.',contBtn:'Keep playing your saved game.'};
+let hold=null,holdFired=false;
+function holdText(b){return TIPS[b.id]||b.getAttribute('aria-label')||b.title||''}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;const t=holdText(b);if(!t)return;holdFired=false;const x=e.clientX,y=e.clientY;clearTimeout(hold&&hold.t);
+ hold={x,y,t:setTimeout(()=>{holdFired=true;let d=$('#holdTip');if(!d){d=document.createElement('div');d.id='holdTip';document.body.appendChild(d)}d.textContent=t;const r=b.getBoundingClientRect();d.style.display='block';const w=Math.min(240,innerWidth-16);d.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';d.style.top=(r.top>90?r.top-d.offsetHeight-8:r.bottom+8)+'px';setTimeout(()=>{d.style.display='none'},2600)},550)}},true);
+const holdEnd=()=>{if(hold)clearTimeout(hold.t);hold=null};
+document.addEventListener('pointerup',holdEnd,true);document.addEventListener('pointercancel',holdEnd,true);
+document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)holdEnd()},true);
+document.addEventListener('click',e=>{if(holdFired){holdFired=false;e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('button'))e.preventDefault()});
+
+// ---------- 4. 💡 what should I do? ----------
+function tipFor(){if(!S)return 'Pick a nation and press Deploy.';
+ const res=Object.values(S.reserve||{}).reduce((a,b)=>a+b,0);
+ if(res>0)return `You have ${res} troop${res>1?'s':''} in your Reserve. Drag them onto your land, best next to an enemy.`;
+ if(S.war&&S.war.size){let best=null;for(const t of targets()){const o=S.owner[t];if(o<0||!isWar(S.me,o))continue;const src=sources(t);if(!src.length)continue;const p=Math.max(...src.map(power)),g=guard(t);if(p>g&&(!best||g<best.g))best={t,g,p}}
+  if(best)return `You can take ${T[best.t].n}! Your power ${best.p} beats its defense ${best.g}. Tap it, then press Attack.`;
+  return S.gold>=U.inf.c?`Your enemies are too strong right now. Buy more troops in the Shop (you have ${S.gold} Gold).`:'Your enemies are too strong right now. Press End turn to get more Gold.'}
+ if(S.happy<5)return 'Your people are unhappy. Win battles or make peace to cheer them up.';
+ if(S.gold>=U.inf.c*3)return `You have ${S.gold} Gold. Buy troops or buildings in the Shop.`;
+ const nb={};for(const t of targets()){const o=S.owner[t];if(o>=0)nb[o]=(nb[o]||0)+1}
+ let weak=null,wl=1e9;for(const o in nb){const n=S.owner.filter(x=>x==o).length;if(n<wl){wl=n;weak=+o}}
+ if(weak!=null)return `You're at peace. ${nm(weak)} is a small neighbour. Declare war in Diplomacy if you're ready.`;
+ return 'Press End turn to get more Gold and see what happens.'}
+function tipBtn(){if($('#tipBtn')||!$('#zoom'))return;const b=document.createElement('button');b.id='tipBtn';b.textContent='💡';b.setAttribute('aria-label','What should I do?');$('#zoom').prepend(b);b.onclick=()=>{showModal(`<h2>💡 What should I do?</h2><p style="font-size:17px">${esc(tipFor())}</p><button class="go" data-close style="width:100%;margin-top:10px">OK</button>`)}}
+tipBtn();
+
+// ---------- 5 + 6. what's new and NEW dots ----------
+const WHATS=[[3.35,['💡 button gives you a tip','❓ in menus explains them','Hold any button to see what it does','A shorter How to play']],
+ [3.34,['💬 Chat in online games (both players must say yes)']],
+ [3.33,['🌊 The sea is now provinces: send Battleships out to sea','Attacks only send the troops they need','Nations give up after losing most of their land']],
+ [3.32,['Threats look like news','Unhappy people make fewer troops','Smarter computer nations','Gold and $ are now just Gold']],
+ [3.31,['📰 End of turn is a newspaper']],
+ [3.30,['🏭 Factories make troops or minerals, not Gold','Sell minerals in the Shop','Blockade any nation','Spies are gone']],
+ [3.29,['🛰 Space satellites (Complex mode)']],
+ [3.27,['Pass and play: pacts, crown, secret goals, timer, teams, secret orders']]];
+const DOTS={tipBtn:3.35,logBtn:3.31,shopBtn:3.30,warBtn:3.27,onlineBtn:3.34};
+const first=parseFloat(LS.g('wgFirst'))||3;
+function dots(){for(const id in DOTS){const e=document.getElementById(id);if(!e)continue;const on=DOTS[id]>first&&!LS.g('wgDot_'+id);e.classList.toggle('newdot',on)}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&DOTS[b.id]){LS.s('wgDot_'+b.id,'1');b.classList.remove('newdot')}},true);
+dots();
+function whatsNew(){const seen=parseFloat(LS.g('wgSeenVer'))||0;LS.s('wgSeenVer',String(WG_VER));if(fresh0||seen>=WG_VER)return;
+ const list=WHATS.filter(([v])=>v>seen).slice(0,5);if(!list.length)return;
+ const go=()=>{if($('#ovl').classList.contains('on')){setTimeout(go,800);return}showModal(`<h2>✨ What's new</h2><p class="note">The game changed since you last played.</p>${list.map(([v,ls])=>`<div class="sub">v${v.toFixed(2)}</div><div class="log">${ls.map(l=>`<p>• ${esc(l)}</p>`).join('')}</div>`).join('')}<p class="note">Buttons with a red <b>NEW</b> tag changed. Tap them to look.</p><div class="row" style="margin-top:10px"><button data-gdgo="0" style="flex:1">📖 How to play</button><button class="go" data-close style="flex:1">Let's go!</button></div>`)};setTimeout(go,900)}
+whatsNew();
+
+// ---------- 1. guided tutorial for the first game ----------
+const unitsMine=()=>{let n=0;for(let i=0;i<N;i++)if(S.owner[i]===S.me)n+=S.units[i].length;return n};
+const resN=()=>Object.values(S.reserve||{}).reduce((a,b)=>a+b,0);
+let TUT=null,diploSeen=false;
+$('#warBtn')&&$('#warBtn').addEventListener('click',()=>{diploSeen=true});
+const STEPS=[
+ {t:'👋 Welcome, commander! <b>Tap one of your lands</b> (the ones with your flag).',g:null,ok:b=>S.sel!=null&&S.owner[S.sel]===S.me},
+ {t:'This panel shows your land. Now open the <b>Shop</b> and buy some <b>Infantry</b>.',g:'#shopBtn',st:()=>({r:resN(),u:unitsMine()}),ok:b=>resN()>b.r||unitsMine()>b.u},
+ {t:'Great! Close the Shop. Your troops wait in the <b>Reserve</b> tray. <b>Drag</b> one onto your land.',g:'#tRes',st:()=>({u:unitsMine()}),ok:b=>unitsMine()>b.u,skipIf:()=>resN()===0},
+ {t:'Now open <b>Diplomacy</b> to see who is at war and who your friends are.',g:'#warBtn',st:()=>{diploSeen=false;return{}},ok:()=>diploSeen},
+ {t:'To attack: tap <b>your land</b>, then tap an <b>enemy land</b> next to it and press <b>Attack</b>. At peace? Declare war in Diplomacy first. Try tapping an enemy or neighbour land.',g:null,ok:()=>S.sel!=null&&S.owner[S.sel]!==S.me&&targets().has(S.sel)},
+ {t:'When you are done, press <b>End turn</b>. Half a year goes by and you get more Gold.',g:'#endBtn',st:()=>({t:S.turn}),ok:b=>S.turn>b.t},
+ {t:'🎉 You know the basics! Stuck later? Tap <b>💡</b> for a tip, <b>❓</b> in menus for help, or <b>hold</b> any button.',g:'#tipBtn',end:1}];
+function tutShow(){let box=$('#tutBox');const s=STEPS[TUT.k];if(!box){box=document.createElement('div');box.id='tutBox';$('#mapwrap').appendChild(box)}
+ box.innerHTML=`<div style="font-size:11px;opacity:.7;margin-bottom:3px">Tutorial · ${TUT.k+1} of ${STEPS.length}</div>${s.t}<div class="tb">${s.end?'<button class="go" data-tutend>Done!</button>':'<button data-tutnext>Skip step</button><button data-tutend>End tutorial</button>'}</div>`;
+ document.querySelectorAll('.tutGlow').forEach(e=>e.classList.remove('tutGlow'));if(s.g){const e=$(s.g);if(e)e.classList.add('tutGlow')}}
+function tutGo(k){if(!TUT)return;TUT.k=k;while(TUT.k<STEPS.length-1&&STEPS[TUT.k].skipIf&&STEPS[TUT.k].skipIf())TUT.k++;const s=STEPS[TUT.k];TUT.b=s.st?s.st():{};tutShow()}
+function tutEnd(){TUT=null;LS.s('wgTut','1');const b=$('#tutBox');if(b)b.remove();document.querySelectorAll('.tutGlow').forEach(e=>e.classList.remove('tutGlow'))}
+document.addEventListener('click',e=>{const b=e.target.closest('#tutBox button');if(!b)return;e.stopPropagation();if(b.hasAttribute('data-tutend'))tutEnd();else tutGo(TUT.k+1)},true);
+function tutStart(){if(TUT)return;TUT={k:0,b:{}};tutGo(0)}
+setInterval(()=>{try{tipBtn();dots();
+ if(!TUT){if(!LS.g('wgTut')&&S&&$('#game').classList.contains('on')&&!$('#ovl').classList.contains('on')&&!S.mp&&!NET&&S.turn<=1)tutStart();return}
+ if(!S||!$('#game').classList.contains('on')){tutEnd();return}
+ const s=STEPS[TUT.k];if(!s.end&&s.ok(TUT.b))tutGo(TUT.k+1)}catch(e){}},600);
+// replay the tutorial from the start screen
+(()=>{const h=$('#howBtn');if(!h||$('#tutBtn'))return;const b=document.createElement('button');b.id='tutBtn';b.textContent='🎓 Play the tutorial again';b.style.cssText='width:100%;margin-top:8px;min-height:40px;font-size:14px';h.after(b);b.onclick=()=>{try{localStorage.removeItem('wgTut')}catch(e){}b.textContent='✓ The tutorial starts in your next new game'};if(!LS.g('wgTut'))b.style.display='none'})();
+
 }
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:"){let r0=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(r0){r0=false;location.reload()}});navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(g=>g.update()).catch(()=>{})}</script>
