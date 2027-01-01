@@ -509,6 +509,8 @@ function start(me,list){
 function addWar(a,b,name,silent){ // a,b nation ids (AI or player)
  if(a<0||b<0||a===b||allies(a,b))return false;
  if(a===S.me||b===S.me){const o=a===S.me?b:a;if(S.war.has(o))return false;S.war.add(o);if(name)S.wn[[Math.min(a,b),Math.max(a,b)]]=name;return true}
+ // another human player's war goes in their own war list, never to the bots
+ if(S.mp&&(isHuman(a)||isHuman(b))){let ch=false;for(const [h,o] of [[a,b],[b,a]])if(isHuman(h)){const p=pst(h);if(p&&!p.war.has(o)){p.war.add(o);ch=true}}if(ch&&name)S.wn[[Math.min(a,b),Math.max(a,b)]]=name;return ch}
  if(S.aiw.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a)))return false;S.aiw.push([a,b]);if(name)S.wn[[Math.min(a,b),Math.max(a,b)]]=name;return true}
 
 // ================= map =================
@@ -692,7 +694,7 @@ function declare(list,why){const nw=[];for(const x of list){if(x<0||x===S.me||S.
   for(let p=0;p<NN;p++)if(S.master[p]===x&&!S.war.has(p)){S.war.add(p)}}
  if(nw.length)news(`${nw.map(nm).join(', ')} ${nw.length>1?'are':'is'} now at war with you${why}.`);
  // your allies and puppets join you
- const friends=[...Array(NN).keys()].filter(f=>f!==S.me&&allies(f,S.me));const joined=new Set();
+ const friends=[...Array(NN).keys()].filter(f=>f!==S.me&&allies(f,S.me)&&!isHuman(f));const joined=new Set();
  for(const x of nw)for(const f of friends)if((S.master[f]===S.me||rnd()<.7)&&addWar(f,x)){joined.add(f)}
  if(joined.size)news(`${[...joined].map(nm).join(', ')} joined your war.`);
  return nw}
@@ -799,6 +801,7 @@ $('#endBtn').onclick=()=>{
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
   if(e.free){const M=nat(e.free);for(let c=0;c<NN;c++)if(S.master[c]===M&&!depLock(M,c,100)){S.master[c]=-1;S.subj[c]=null;for(const k in S.blocs)S.blocs[k].delete(c)}if(e.msg)ev.push('History: '+e.msg);continue}
   if(j===S.me){if(!S.left){S.pendingJoin=S.pendingJoin||[];S.pendingJoin.push(e)}continue}
+  if(isHuman(j)){const p=pst(j);if(p&&!p.left){p.pendingJoin=p.pendingJoin||[];p.pendingJoin.push(e)}continue}
   S.fresh=S.fresh||new Set();S.fresh.add(j);
   if(e.bloc&&S.blocs[e.bloc]){for(const k in S.blocs)S.blocs[k].delete(j);S.blocs[e.bloc].add(j)}
   for(const v of e.vs){const x=nat(v);if(x<0||(x===S.me&&S.left))continue;addWar(j,x,TH.label)}
@@ -877,7 +880,7 @@ function aiBattles(ev){
  const fresh=S.fresh||new Set();S.fresh=new Set();const rep=[];let more=0;
  for(let c=0;c<NN;c++)if(S.owner.includes(c)){const n=S.owner.filter(o=>o===c).length;S.army[c]=Math.min(S.army0[c]*3+10,S.army[c]+1+Math.floor(n/4))}
  for(const [a,b] of shuffle(S.aiw.slice()))for(const [x,y] of [[a,b],[b,a]]){
-  if(!S.owner.includes(x)||!S.owner.includes(y))continue;if(rnd()>(fresh.has(x)?1:.6))continue;
+  if(!S.owner.includes(x)||!S.owner.includes(y))continue;if(isHuman(top(x))||isHuman(top(y))||isHuman(x)||isHuman(y))continue;if(rnd()>(fresh.has(x)?1:.6))continue;
   const cand=[];for(let i=0;i<N;i++){const o=S.owner[i];if(o>=0&&o!==S.me&&top(o)===y&&T[i].nb.some(n=>{const q=S.owner[n];return q>=0&&q!==S.me&&top(q)===x}))cand.push(i)}
   if(!cand.length)continue;const v=cand[ri(0,cand.length-1)];const was=S.owner[v];
   const f=armyOf(x)*.4*(.75+rnd()*.5)*(fresh.has(x)?1.3:1),d=S.def[v]+armyOf(top(was))*.25*(.75+rnd()*.5)+(NAT[was].cap===v?3:0);
