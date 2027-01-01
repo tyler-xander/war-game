@@ -579,7 +579,7 @@ function terrAt(x,y){for(const el of document.elementsFromPoint(x,y)){if(el.pare
 function drawTray(){
  $('#tBuild').classList.toggle('sel',S.tab==='build');$('#tRes').classList.toggle('sel',S.tab==='res');
  const rc=Object.values(S.reserve).reduce((a,b)=>a+b,0);$('#tRes').textContent='Reserve'+(rc?' ('+rc+')':'');
- if(S.tab==='build'){$('#items').innerHTML=ORD().map(k=>`<button data-k="${k}" class="${S.gold+S.usd<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c}</em></button>`).join('')}
+ if(S.tab==='build'){$('#items').innerHTML=ORD().map(k=>`<button data-k="${k}" class="${S.gold+S.usd<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c>=1000?U[k].c/1000+'k':U[k].c}</em></button>`).join('')}
  else{const r=Object.entries(S.reserve).filter(x=>x[1]>0);$('#items').innerHTML=r.length?r.map(([k,n])=>`<button data-k="${k}" aria-label="${U[k].n} times ${n}">${tokSvg(k)}<span>${U[k].s}</span><em style="color:var(--me)">×${n}</em></button>`).join(''):'<p class="note" style="grid-column:1/-1;margin:14px 0;text-align:center">Your Reserve is empty. Buy things in the Shop, or extra units land here.</p>'}
  if(armed)arm(armed);
 }

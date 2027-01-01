@@ -1,1 +1,1 @@
-v3.21 (2027-01-01): Hydrogen Silo costs 100,000
+v3.22 (2027-01-01): short silo prices in the tray
