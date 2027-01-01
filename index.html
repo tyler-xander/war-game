@@ -351,10 +351,10 @@ function buildTheater(key){
   WORLD_WARS.forEach(w=>[...w[1],...w[2]].forEach(n=>busy.add(ni(n))));Object.values(WORLD_BLOCS).flat().forEach(n=>busy.add(ni(n)));
   seed=2026;const ids=shuffle([...Array(NAT.length).keys()].filter(i=>!busy.has(i)));const ch=ni('Switzerland');
   const neutral=[ch,...ids.filter(i=>i!==ch).slice(0,Math.round(NAT.length*.15)-1)].map(i=>NAT[i].n);
-  th={key,label:'World Map',year:2026.5,T,NAT,neutral,blocs:WORLD_BLOCS,wars:WORLD_WARS,puppets:[],events:[]};
+  th={key,label:'World Map',year:2027,T,NAT,neutral,blocs:WORLD_BLOCS,wars:WORLD_WARS,puppets:[],events:[]};
   if(key==='real'){for(const [r,par,ps] of REAL.rebels){const p=ni(par);const ix=NAT.length;let cap=-1;T.forEach((t,i)=>{if(t.c===p&&ps.includes(t.n)){t.c=ix;if(cap<0)cap=i}});if(cap>=0)NAT.push({n:r,cap,rebel:1});else T.forEach(t=>{if(t.c===ix)t.c=p})}
    for(const [tn,to] of REAL.give){const t=T.find(t=>t.n===tn);if(t)t.c=ni(to)}
-   th={key,label:'2026 Reality',year:2026.5,T,NAT,neutral:REAL.neutral.filter(n=>ni(n)>=0),blocs:{NATO:WORLD_BLOCS.NATO.filter(n=>n!=='Scotland'),CSTO:WORLD_BLOCS.CSTO},wars:REAL.wars,puppets:REAL.puppets,satellites:REAL.satellites,vassals:[],mil:REAL.mil,events:[]}}
+   th={key,label:'2027 Reality',year:2027,T,NAT,neutral:REAL.neutral.filter(n=>ni(n)>=0),blocs:{NATO:WORLD_BLOCS.NATO.filter(n=>n!=='Scotland'),CSTO:WORLD_BLOCS.CSTO},wars:REAL.wars,puppets:REAL.puppets,satellites:REAL.satellites,vassals:[],mil:REAL.mil,events:[]}}
  }else{
   const def=THEATERS[key],src=WW[key];
   const cmap=Object.fromEntries(src.colonies||[]);const T=src.t.map(t=>({...t})),NAT=src.nations.map(n=>({n:n.n,cap:n.cap,col:def.cols[n.n],colOf:cmap[n.n]}));
@@ -415,14 +415,14 @@ function setupInfo(i){ // uses theater defaults (before S exists)
  const pup=TH.puppets.find(p=>p[0]===NAT[i].n)||(TH.satellites||[]).find(p=>p[0]===NAT[i].n)||(TH.vassals||[]).find(p=>p[0]===NAT[i].n);const pupK=TH.puppets.some(p=>p[0]===NAT[i].n)?'Puppet':(TH.satellites||[]).some(p=>p[0]===NAT[i].n)?'Satellite':'Vassal';
  return {bloc:blocOfDef(i),enemies:[...en],pup:pup&&pup[1],pupK};
 }
-const THS=[['world','World Map','2026.5 · modern borders'],['real','2026 Reality','2026.5 · real wars, civil wars, satellites'],['ww1','World War I','1914.5 · empires'],['ww2','World War II','1939.5 · Allies vs Axis'],['cold','Cold War','1960.5 · NATO vs Warsaw Pact']];
+const THS=[['world','World Map','2027 · modern borders'],['real','2027 Reality','2027 · real wars, civil wars, satellites'],['ww1','World War I','1914.5 · empires'],['ww2','World War II','1939.5 · Allies vs Axis'],['cold','Cold War','1960.5 · NATO vs Warsaw Pact']];
 function drawSetup(){
  useTheater(theater);try{accBar()}catch(e){}
  $('#theaters').innerHTML=THS.map(t=>`<button class="card${theater===t[0]?' sel':''}" data-th="${t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('');
  $('#focuses').innerHTML=[['M','Military','Full unit power · factories 80%'],['E','Economy','Full factory output · units 70%']].map(f=>`<button class="card${focus0===f[0]?' sel':''}" data-fo="${f[0]}"><b>${f[1]}</b><small>${f[2]}</small></button>`).join('');
  $('#players').innerHTML=[1,2,3,4].map(n=>`<button class="card${players===n?' sel':''}" data-pl="${n}" style="flex:1;min-width:0"><b>${n}</b><small>${n===1?'just me':'players'}</small></button>`).join('');
  $('#natLab').textContent=players>1?`Player ${mpPicks.length+1}: pick your nation${mpPicks.length?' ('+mpPicks.map(nm).join(', ')+' taken)':''}`:'Your nation';
- const sv=hasSave();$('#contBtn').style.display=sv?'block':'none';if(sv)$('#contBtn').textContent=`Continue saved game (${sv.S.year.toFixed(1)}, ${({world:'World Map',real:'2026 Reality',ww1:'WWI',ww2:'WWII',cold:'Cold War'})[sv.th]||sv.th})`;
+ const sv=hasSave();$('#contBtn').style.display=sv?'block':'none';if(sv)$('#contBtn').textContent=`Continue saved game (${sv.S.year.toFixed(1)}, ${({world:'World Map',real:'2027 Reality',ww1:'WWI',ww2:'WWII',cold:'Cold War'})[sv.th]||sv.th})`;
  const q=$('#nsearch').value.trim().toLowerCase();
  const neu=new Set(TH.neutral);
  const list=[...Array(NN).keys()].filter(i=>tOf(i).length&&!mpPicks.includes(i)&&nm(i).toLowerCase().includes(q)).sort((a,b)=>tOf(b).length-tOf(a).length||nm(a).localeCompare(nm(b)));
@@ -438,7 +438,7 @@ $('#focuses').onclick=e=>{const b=e.target.closest('[data-fo]');if(b){focus0=b.d
 $('#nlist').onclick=e=>{const b=e.target.closest('[data-n]');if(b){pick=+b.dataset.n;drawSetup()}};
 $('#nsearch').oninput=drawSetup;
 $('#goal').oninput=e=>$('#goalOut').textContent=e.target.value+'%';
-$('#deploy').onclick=()=>{if(pick==null)return;if(players>1&&mpPicks.length<players-1){mpPicks.push(pick);pick=null;$('#nsearch').value='';drawSetup();window.scrollTo(0,0);return}const list=[...mpPicks,pick];mpPicks=[];start(list[0],list)};
+$('#deploy').onclick=()=>{if(pick==null)return;if(players>1&&mpPicks.length<players-1){mpPicks.push(pick);pick=null;$('#nsearch').value='';drawSetup();window.scrollTo(0,0);return}const list=[...mpPicks,pick];mpPicks=[];pickMode(m=>{start(list[0],list);setMode(m)})};
 
 // ================= rules helpers =================
 const SLOTS={Small:3,Medium:5,Big:8};
@@ -575,7 +575,7 @@ function terrAt(x,y){for(const el of document.elementsFromPoint(x,y)){if(el.pare
 function drawTray(){
  $('#tBuild').classList.toggle('sel',S.tab==='build');$('#tRes').classList.toggle('sel',S.tab==='res');
  const rc=Object.values(S.reserve).reduce((a,b)=>a+b,0);$('#tRes').textContent='Reserve'+(rc?' ('+rc+')':'');
- if(S.tab==='build'){$('#items').innerHTML=ORDER.map(k=>`<button data-k="${k}" class="${S.gold+S.usd<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c}</em></button>`).join('')}
+ if(S.tab==='build'){$('#items').innerHTML=ORD().map(k=>`<button data-k="${k}" class="${S.gold+S.usd<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c}</em></button>`).join('')}
  else{const r=Object.entries(S.reserve).filter(x=>x[1]>0);$('#items').innerHTML=r.length?r.map(([k,n])=>`<button data-k="${k}" aria-label="${U[k].n} times ${n}">${tokSvg(k)}<span>${U[k].s}</span><em style="color:var(--me)">×${n}</em></button>`).join(''):'<p class="note" style="grid-column:1/-1;margin:14px 0;text-align:center">Your Reserve is empty. Buy things in the Shop, or extra units land here.</p>'}
  if(armed)arm(armed);
 }
@@ -620,6 +620,7 @@ const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 // ================= HUD =================
 function refresh(){
  try{accTick()}catch(e){}
+ {const w=$('#wxBtn');if(w)w.style.display=feat('weather')?'':'none'}
  $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+'</small>';
  $('#sGold').textContent=S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
@@ -780,7 +781,7 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 $('#endBtn').onclick=()=>{
  if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
  let g=0,vol=0,pp=0;
- for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=Math.round((10+2*((S.flv[i]||1)-1))*(techHas('fact')?1.5:1));if(k==='port')g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
+ for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=Math.round((10+2*((S.flv[i]||1)-1))*(techHas('fact')?1.5:1));if(k==='port'&&!blkOn(S.me))g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
  g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));if(S.disaster&&S.disaster.k==='drought')g=Math.round(g/2);g=depTake(g);const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
@@ -833,7 +834,7 @@ function afterModal(){
  if(puppetPrompt())return;
  if(S.demand){const q=S.demand;S.demand=null;S.pendDemand=q;showModal(`<h2>${esc(nm(q.m))} demands</h2><p>Your master wants <b>${q.gold} Gold</b>${S.gold<q.gold?` (you don't have it, so they'll take ${q.inf} Infantry instead)`:''}.</p><p class="note">Refusing makes your people happy, but your master may take a state as punishment.</p><div class="row"><button class="go" data-paydemand style="flex:1">Obey</button><button class="red" data-refusedemand style="flex:1">Refuse</button></div>`);return}
  if(S.calm>=2){S.calm=0;askPublic()}
- else if(S.petTurn!==S.turn&&rnd()<.3){S.petTurn=S.turn;askPublic()}
+ else if(feat('petition')&&S.petTurn!==S.turn&&rnd()<.3){S.petTurn=S.turn;askPublic()}
 }
 const QUESTIONS=[
  {q:"It's been quiet for a while. The people want a peace festival!",a:[['Throw a festival (−10 money)',10,s=>{s.happy+=4},'+4 Happy'],['Save the money',0,s=>{s.happy-=1},'−1 Happy']]},
@@ -929,8 +930,8 @@ function diplo(msg){
  ${!b&&!amSub&&others.length?`<div class="sub">Ask to join</div><div class="chips">${others.map(k=>`<button data-joinb="${esc(k)}" ${tried('join'+S.me+'_'+k)?'disabled':''}>${esc(k)} (${S.blocs[k].size})${tried('join'+S.me+'_'+k)?' · next turn':''}</button>`).join('')}</div>`:''}
  <div class="sub">Your puppets, vassals and satellites</div>${pups.length?`<div class="log">${pups.map(c=>`<p><b>${esc(nm(c))}</b> · ${SUBJ[subjOf(c)].n} <button data-release="${c}" style="float:right;padding:2px 8px">Set free</button>${(()=>{const nx=TIGHT[subjOf(c)];return `<button data-tight="${c}" ${S.gold+S.usd<nx[1]?'disabled':''} style="float:right;padding:2px 8px;margin-right:6px">${nx[2]} (${nx[1]})</button>`})()}${subjOf(c)==='vassal'?`<button data-keep="${c}" style="float:right;padding:2px 8px;margin-right:6px">${S.keep.has(c)?'Take land again':'Let them keep land'}</button><br><small style="opacity:.75">${S.keep.has(c)?'They keep their land.':'They give you a territory every turn.'}</small>`:''}</p>`).join('')}</div>`:'<p>None yet. Capture an enemy capital to get one.</p>'}
  ${beaten.length?`<div class="chips">${beaten.map(c=>`<button data-demand="${c}">Demand ${esc(nm(c))} surrender</button>`).join('')}</div>`:''}
- ${foreignDiploHTML()}${routeLines()}
- <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-peace="${x}" style="float:right;padding:2px 8px">🕊 Make peace</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
+ ${foreignDiploHTML()}${routeLines()}${blkLines()}
+ <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-ptalk="${x}" style="float:right;padding:2px 8px">🕊 Peace talks</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
  <div class="sub">Other wars</div><div class="log">${S.aiw.filter(([x,y])=>S.owner.includes(x)&&S.owner.includes(y)).slice(0,14).map(([x,y])=>`<p>${esc(nm(x))} vs ${esc(nm(y))}${warName(x,y)?` <i>${esc(warName(x,y))}</i>`:''}</p>`).join('')||'<p>None</p>'}</div>
  <button class="go" data-close style="width:100%;margin-top:12px">Close</button>`)}
 $('#flagBtn').onclick=()=>{mapMode=(mapMode+1)%3;flagMode=mapMode===0;try{localStorage.setItem('wgFlags',['1','0','2'][mapMode])}catch(e){}if(S){paint();hint(['Flag map','Color map','Terrain map: ice, tundra, forest, plains, desert, jungle'][mapMode]);setTimeout(()=>hint(''),1800)}};
@@ -941,7 +942,7 @@ function showModal(h){$('#modal').innerHTML=h;$('#ovl').classList.add('on');$('#
 function closeModal(after){$('#ovl').classList.remove('on');if(after)setTimeout(afterModal,30)}
 function toast(t,m){showModal(`<h2>${esc(t)}</h2><p style="white-space:pre-line">${esc(m)}</p><button class="go" data-close style="width:100%">OK</button>`)}
 function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}
- <div class="shopg">${ORDER.map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
+ <div class="shopg">${ORD().map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
  <div class="row"><button class="go" data-place style="flex:1">Go place them</button><button data-close style="flex:1">Close</button></div>`}
 $('#shopBtn').onclick=()=>{if(S&&!S.over)showModal(shopHTML())};
 $('#logBtn').onclick=()=>showModal(`<h2>News</h2><div class="log">${S.log.slice(0,80).map(l=>`<p><i>${l[0]}</i>${esc(l[1])}</p>`).join('')}</div><div class="row" style="margin-top:12px"><button data-howgo="0" style="flex:1">📖 How to play</button><button class="go" data-close style="flex:1">Close</button></div>`);
@@ -991,6 +992,18 @@ function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.
 window.__wg=()=>({S,T,NAT,sources,select,drop});
 // first drawSetup() runs at the end of extra.js
 
+// ================= game modes: Simple / Normal / Complex (v3.17) =================
+const MODES={
+ simple:{n:'🟢 Simple',t:'Just war: buy troops, attack, make factories, alliances and peace. No weather, no People, no buildings in other nations, no spies, trade, technology or blockades.',f:[]},
+ normal:{n:'🟡 Normal',t:'Adds seasons and weather, Cities and People, Ports with trade routes, technology, and questions from your people.',f:['weather','people','trade','tech','petition']},
+ complex:{n:'🔴 Complex',t:'Everything! Also disasters, buildings in other nations and dependence, spies, blockades and invading from your cities.',f:['weather','disaster','people','abroad','spy','trade','tech','blk','petition']}};
+const feat=k=>{const m=(S&&S.mode)||'complex';return MODES[m].f.includes(k)};
+const ORD=()=>ORDER.filter(k=>k!=='city'||feat('people'));
+let modeCb=null;
+function pickMode(cb){modeCb=cb;showModal(`<h2>How do you want to play?</h2><p class="note">You can pick a different one every new game.</p><div style="display:flex;flex-direction:column;gap:10px">${Object.entries(MODES).map(([k,m])=>`<button data-mode="${k}" class="${k==='normal'?'go':''}" style="text-align:left;padding:10px 14px"><b style="font-size:17px">${m.n}</b><br><small style="opacity:.85">${m.t}</small></button>`).join('')}</div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.mode==null||!modeCb)return;e.stopPropagation();const cb=modeCb;modeCb=null;closeModal();cb(b.dataset.mode)},true);
+function setMode(m){S.mode=m;news(`Game mode: ${MODES[m].n.slice(3)}.`);const w=$('#wxBtn');if(w)w.style.display=feat('weather')?'':'none';refresh();drawTray();sheet();paint()}
+
 // ================= v3.7: People, labor trades, demolish and scrap =================
 const PORT_PEOPLE=20,PORT_GOLD=15,PERSON_CASH=0.5,TRADE_HAPPY=7,FACTORY_PEOPLE=15,REFUND=.75;
 const loseHappy=n=>{if(S.happy>0)S.happy=Math.max(0,S.happy-n)}; // a trade never pushes Happy below 0
@@ -1018,9 +1031,9 @@ const cash=refundOf(k,i);S.units[i].splice(j,1);
  if(k==='factory'&&!S.units[i].includes('factory'))delete S.flv[i];S.usd=half(S.usd+cash);
  news(`${isBuilding(k)?'Demolished':'Scrapped'} ${U[k].n} in ${T[i].n}: +$${fm(cash)}.`);refresh();drawTray();sheet()}
 const tradeBtns=(src)=>{const p=S.people||0;return [1,10,p].filter((n,j,a)=>n>0&&n<=p&&a.indexOf(n)===j).map(n=>`<button data-trade="${n}" data-tsrc="${src}">Trade ${n===p&&n>10?'all '+n:n} (+$${fm(half(n*PERSON_CASH))})</button>`).join('')};
-function laborShopHTML(){const p=S.people||0;return `<div class="sub">Labor trade</div><p>You have <b>${p}</b> People. Each one trades for <b>$0.5</b>. Every trade costs <b>−${TRADE_HAPPY} Happy</b>.</p>
+function laborShopHTML(){if(!feat('people'))return '';const p=S.people||0;return `<div class="sub">Labor trade</div><p>You have <b>${p}</b> People. Each one trades for <b>$0.5</b>. Every trade costs <b>−${TRADE_HAPPY} Happy</b>.</p>
  ${p?`<div class="row" style="margin-bottom:8px"><input id="tradeN" type="number" min="1" max="${p}" value="${Math.min(p,10)}" aria-label="People to trade" style="flex:1;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-tradein style="flex:1">Trade</button></div><div class="chips" style="margin-bottom:12px">${tradeBtns('shop')}</div>`:'<p class="note">Build Cities to grow People.</p>'}<p class="note">Tap your land to build a Factory with ${FACTORY_PEOPLE} People, or a ⚓ Port on the coast with ${PORT_PEOPLE} People (or buy a Port below for 15).</p>`}
-function laborSheetHTML(i){const p=S.people||0;let h='';const us=S.units[i];
+function laborSheetHTML(i){if(!feat('people'))return '';const p=S.people||0;let h='';const us=S.units[i];
  if(us.includes('city'))h+=`<div class="sub">City · ${p} People</div><p class="note">Each City grows +1 Person a turn. Trades cost −${TRADE_HAPPY} Happy.</p>${p?`<div class="chips" style="margin-bottom:8px">${tradeBtns('sheet')}</div>`:''}`;
  if(!us.includes('factory')&&used(i)<SLOTS[sizeOf(i)])h+=`<button data-lfac ${p<FACTORY_PEOPLE?'disabled':''} style="width:100%;margin-bottom:8px">Build Factory with ${FACTORY_PEOPLE} People (−${TRADE_HAPPY} Happy)${p<FACTORY_PEOPLE?` · you have ${p}`:''}</button>`;
  if(T[i].co&&used(i)<SLOTS[sizeOf(i)])h+=`<button data-lport ${p<PORT_PEOPLE?'disabled':''} style="width:100%;margin-bottom:8px">Build Port with ${PORT_PEOPLE} People (+${PORT_GOLD} Gold a turn, −${TRADE_HAPPY} Happy)${p<PORT_PEOPLE?` · you have ${p}`:''}</button>`;
@@ -1070,7 +1083,7 @@ const uOf=i=>mine(i)?S.units[i]:baseU(i);
 function clearBase(i){const e=S.abroad.find(x=>x.t===i&&x.o===S.me&&x.k==='base');if(e)e.u=e.u.filter(k=>!U[k].mob)}
 
 // ---------- tapping another nation's land ----------
-function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return '';let h='';const here=abAt(i);
+function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return '';if(!feat('abroad'))return isWar(S.me,o)?blkHTML(i):tradeHTML(i);let h='';const here=abAt(i);
  const dm=depOf(S.me,o),lv=DEP_LEVELS.filter(l=>dm>=l[0]);
  if(dm>0)h+=`<p class="note">${esc(nm(o))} is <b>${dm}%</b> dependent on you.${lv.length?' '+lv[lv.length-1][1]+'.':''}</p>`;
  if(here.length)h+=`<div class="sub">Foreign buildings here</div><div class="toks">${here.map(e=>tokSvg(e.k)).join('')}</div><p class="note">${here.map(e=>`${U[e.k].n} of ${esc(nm(e.o))}`).join(' · ')}</p>`;
@@ -1078,7 +1091,7 @@ function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return
  if(base){const mob=['inf','shock','tank','panzer','plane','ship'];h+=`<div class="sub">Your Military Base · ${base.u.length} / ${BASE_CAP}</div>${base.u.length?`<div class="toks">${base.u.map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Send troops from your Reserve. You can attack from here.</p>'}`;
   const can=mob.filter(k=>(S.reserve[k]||0)>0);if(base.u.length<BASE_CAP&&can.length)h+=`<div class="chips" style="margin-bottom:10px">${can.map(k=>`<button data-bst="${k}">Send ${U[k].s} (${S.reserve[k]})</button>`).join('')}</div>`;
   else if(base.u.length<BASE_CAP)h+=`<p class="note">Buy troops in the Shop, then send them here.</p>`}
- h+=cityInvadeHTML(i)+spyHTML(i);
+ h+=cityInvadeHTML(i)+spyHTML(i)+blkHTML(i);
  if(isWar(S.me,o))return h;
  h+=tradeHTML(i);
  const full=used(i)+here.length>=SLOTS[sizeOf(i)],money=S.gold+S.usd,k='ff'+dk(S.me,o);
@@ -1171,7 +1184,7 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 
 // ---------- the inbox: offers from other players, shown at the start of your turn ----------
 const OFFER_TXT={
- peace:o=>[`${nm(o.from)} wants peace`,`${nm(o.from)} asks to end your war. Everyone keeps the land they hold now.`],
+ peace:o=>[`${nm(o.from)} wants peace`,`${nm(o.from)} offers a deal to end your war: ${termsTxt(o.from,o.to,o.gold||0,o.land||'keep',o.t??-1)}`],
  ally:o=>[`Join the ${o.bloc}?`,`${nm(o.from)} invites you to join the ${o.bloc}.`],
  join:o=>[`${nm(o.from)} wants to join`,`${nm(o.from)} asks to join your alliance, the ${o.bloc}.`],
  sdemand:o=>[`${nm(o.from)} demands surrender`,`${nm(o.from)} demands that you become their ${o.kind}.`],
@@ -1185,7 +1198,7 @@ function inbox(){if(!S||!S.mp)return false;ffInit();
  const [h,p]=OFFER_TXT[o.type](o);showModal(`<h2>${esc(h)}</h2><p style="display:flex;align-items:center;gap:10px">${flagIcon(o.from,36)} <span>${esc(p)}</span></p><div class="row"><button class="go" data-oyes style="flex:1">Yes</button><button class="red" data-ono style="flex:1">No</button></div>`);return true}
 function answerOffer(yes){const j=S.offers.findIndex(x=>x.to===S.me);if(j<0){closeModal(true);return}const o=S.offers.splice(j,1)[0],f=o.from,me=S.me;let msg='';
  if(!yes){msg=`${nm(me)} said no to your ${({peace:'peace offer',ally:'alliance invite',join:'request to join',sdemand:'surrender demand',soffer:'surrender offer',ff:'building offer',trade:'trade route'})[o.type]}.${o.type==='ally'||o.type==='join'?' You can try again next turn.':''}`;news(`You said no to ${nm(f)}.`)}
- else if(o.type==='peace'){peaceBoth(me,f);S.happy+=2;msg=`${nm(me)} agreed to peace.`;news(`You made peace with ${nm(f)}.`)}
+ else if(o.type==='peace'){applyPeace(f,me,o.gold||0,o.land||'keep',o.t??-1);S.happy+=2;msg=`${nm(me)} agreed to peace.`;news(`You made peace with ${nm(f)}.`)}
  else if(o.type==='ally'){if(S.blocs[o.bloc]&&S.blocs[o.bloc].has(f)){for(const k in S.blocs)S.blocs[k].delete(me);S.blocs[o.bloc].add(me);peaceBoth(me,f);msg=`${nm(me)} joined the ${o.bloc}.`;news(`You joined the ${o.bloc}.`)}else msg=`${nm(me)} wanted to join, but the ${o.bloc} is gone.`}
  else if(o.type==='join'){if(S.blocs[o.bloc]){for(const k in S.blocs)S.blocs[k].delete(f);S.blocs[o.bloc].add(f);peaceBoth(me,f);msg=`${nm(me)} let you into the ${o.bloc}.`;news(`${nm(f)} joined the ${o.bloc}.`)}}
  else if(o.type==='sdemand'){becomeSubjectOf(f,o.kind);msg=`${nm(me)} surrendered and is now your ${o.kind}.`;news(`You became ${nm(f)}'s ${o.kind}.`)}
@@ -1214,7 +1227,7 @@ const portSpot=(c,pref)=>{if(isHuman(c)){const p=portsOf(c);return p.includes(pr
 const freePorts=c=>portsOf(c).length-routesOf(c).length;
 
 // ---------- trade routes ----------
-function tradeHTML(i){mechInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co)return '';
+function tradeHTML(i){if(!feat('trade'))return '';mechInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co)return '';
  const mine=portsOf(S.me).length;let h=`<div class="sub">⚓ Trade route with ${esc(nm(o))}</div>`;
  if(hasRoute(S.me,o))return h+`<p class="note">You already trade with ${esc(nm(o))}: you both get ${ROUTE_GOLD} Gold a turn.</p>`;
  h+=`<p class="note">Link one of your Ports to ${esc(nm(o))}. You both get ${ROUTE_GOLD} Gold a turn. A sea storm stops it for a turn, and war ends it.</p>`;
@@ -1233,6 +1246,7 @@ function routeTurn(ev){mechInit();let g=0,stormN=0;
   if(isWar(r.a,r.b)){ev.push(`⚓ War! Your trade route with ${nm(other)} is over.`);return false}
   r.pa=portSpot(r.a,r.pa);r.pb=portSpot(r.b,r.pb);
   if(r.pa<0||r.pb<0){ev.push(`⚓ Your trade route with ${nm(other)} ended: a Port is gone.`);return false}
+  if(blkOn(r.a)||blkOn(r.b)){ev.push(`🚢 A blockade stopped your trade with ${nm(other)} this turn.`);return true}
   if(wxOf(r.pa)==='storm'||wxOf(r.pb)==='storm'){stormN++;ev.push(`⛈️ A sea storm stopped your trade with ${nm(other)} this turn.`);return true}
   g+=ROUTE_GOLD;return true});
  if(g){S.gold+=g;ev.push(`⚓ Trade routes: +${g} Gold.`)}}
@@ -1241,7 +1255,7 @@ function routeLines(){mechInit();const rs=routesOf(S.me);if(!rs.length)return ''
 
 // ---------- spies ----------
 const myCityIn=o=>S.abroad&&S.abroad.some(e=>e.o===S.me&&e.k==='city'&&S.owner[e.t]===o);
-function spyHTML(i){const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o))return '';const p=S.people||0;
+function spyHTML(i){if(!feat('spy'))return '';const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o))return '';const p=S.people||0;
  let h=`<div class="sub">🕵 Spies in ${esc(nm(o))}</div><p class="note">Your City here can train a spy for ${SPY_PEOPLE} People. Each spy does one job. If they get caught (1 in 4), you lose ${SPY_HAPPY} Happy.</p>`;
  if(tried('spy'+o))return h+`<p class="note">You already sent a spy here this turn. Try again next turn.</p>`;
  const dis=p<SPY_PEOPLE?'disabled':'';
@@ -1263,13 +1277,13 @@ function doSpy(i,job){ffInit();const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o)
  refresh();sheet();paint();showModal(body+`<button class="go" data-close style="width:100%;margin-top:10px">OK</button>`)}
 
 // ---------- technology ----------
-function techHTML(){mechInit();const t=S.tech,m=S.gold+S.usd;
+function techHTML(){if(!feat('tech'))return '';mechInit();const t=S.tech,m=S.gold+S.usd;
  let h=`<div class="sub">🔬 Technology</div><p class="note">Pay to start an upgrade. It is ready in ${TECH_TURNS} turns. One at a time.</p>`;
  if(t.cur)h+=`<p>Working on <b>${TECH[t.cur].e} ${TECH[t.cur].n}</b>: ready in ${t.left} turn${t.left>1?'s':''}.</p>`;
  h+=`<div class="shopg">${Object.keys(TECH).map(k=>{const x=TECH[k],has=t.has.includes(k);return `<div><div class="top"><span style="font-size:24px">${x.e}</span><span><b>${x.n}</b><br><small>${has?'Done ✅':'Cost '+x.c}</small></span></div><small>${esc(x.t)}</small><div class="bb">${has?'':`<button class="go" data-tech="${k}" ${t.cur||m<x.c?'disabled':''}>${t.cur===k?'Working…':'Start'}</button>`}</div></div>`}).join('')}</div>`;
  return h}
 function techTurn(ev){mechInit();const t=S.tech;if(!t.cur)return;t.left--;if(t.left<=0){t.has.push(t.cur);ev.push(`🔬 ${TECH[t.cur].e} ${TECH[t.cur].n} is ready! ${TECH[t.cur].t}`);t.cur=null}}
-function mechTurn(ev){routeTurn(ev);techTurn(ev)}
+function mechTurn(ev){if(feat('blk'))blkTurn(ev);if(feat('trade'))routeTurn(ev);techTurn(ev)}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
  if(d.route!=null){e.stopPropagation();mechInit();const i=+d.route,o=S.owner[i];if(o<0||o===S.me||hasRoute(S.me,o)||freePorts(S.me)<1)return;S.acted=true;
@@ -1280,6 +1294,91 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(d.unroute!=null){e.stopPropagation();const o=+d.unroute;S.routes=S.routes.filter(r=>!((r.a===S.me&&r.b===o)||(r.b===S.me&&r.a===o)));news(`⚓ You ended your trade route with ${nm(o)}.`);note(o,`${nm(S.me)} ended your trade route.`);b.closest('p').remove();return}
  if(d.spy){e.stopPropagation();doSpy(S.sel,d.spy);return}
  if(d.tech){e.stopPropagation();mechInit();const k=d.tech,x=TECH[k];if(S.tech.cur||S.tech.has.includes(k)||S.gold+S.usd<x.c)return;pay(x.c);S.tech.cur=k;S.tech.left=TECH_TURNS;news(`🔬 You started ${x.n}.`);refresh();showModal(shopHTML(`Started ${x.e} ${x.n}. Ready in ${TECH_TURNS} turns.`));return}
+},true);
+
+// ---------- blockades (v3.17) ----------
+const BLK_GOLD=2,AI_BLK_TURNS=3;
+const myShips=c=>{let n=0;for(let i=0;i<N;i++)if(S.owner[i]===c&&S.units[i])n+=S.units[i].filter(k=>k==='ship').length;return n};
+const blkInit=()=>{if(S)S.blk=S.blk||[]};
+const blkBy=(a,b)=>{blkInit();return S.blk.some(x=>x.by===a&&x.on===b)};
+const blkOn=c=>{blkInit();return S.blk.some(x=>x.on===c)};
+const blkMine=()=>{blkInit();return S.blk.filter(x=>x.by===S.me)};
+function blkHTML(i){if(!feat('blk'))return '';blkInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co||!isWar(S.me,o))return '';const sh=myShips(S.me),used=blkMine().length;
+ let h=`<div class="sub">🚢 Blockade ${esc(nm(o))}</div>`;
+ if(blkBy(S.me,o))return h+`<p class="note">Your ships are blockading ${esc(nm(o))}: their Ports and trade routes make nothing, their coast gets 1 weaker every turn, and you grab ${BLK_GOLD} Gold of their cargo.</p><button data-unblk="${o}" style="width:100%;margin-bottom:10px">Stop the blockade</button>`;
+ h+=`<p class="note">Park your ships off their coast. Their Ports and trade routes stop, every coast land they have loses 1 defense each turn, and you grab ${BLK_GOLD} Gold a turn. Each blockade needs 1 Battleship on your map. Peace ends it.</p>`;
+ if(sh<=used)return h+`<p class="note">${sh?'All your Battleships are busy. Buy another one.':'You need a Battleship on your land first (Shop, 8).'}</p>`;
+ return h+`<button class="red" data-blk="${o}" style="width:100%;margin-bottom:10px">🚢 Start a blockade (${sh-used} ship${sh-used>1?'s':''} free)</button>`}
+function blkTurn(ev){blkInit();
+ // my blockades
+ let ships=myShips(S.me);
+ S.blk=S.blk.filter(x=>{if(x.by!==S.me)return true;
+  if(!S.owner.includes(x.on)||!isWar(S.me,x.on)){ev.push(`🚢 Your blockade of ${nm(x.on)} is over.`);return false}
+  if(ships<=0){ev.push(`🚢 You have no free Battleship, so your blockade of ${nm(x.on)} ended.`);return false}ships--;
+  const coast=S.owner.map((o,i)=>o===x.on&&T[i].co?i:-1).filter(i=>i>=0);
+  if(coast.some(i=>wxOf(i)==='storm')){ev.push(`⛈️ A sea storm pushed your ships back from ${nm(x.on)} this turn.`);return true}
+  if(!isHuman(x.on))for(const i of coast)S.def[i]=Math.max(1,S.def[i]-1);
+  S.gold+=BLK_GOLD;ev.push(`🚢 Your blockade of ${nm(x.on)}: their coast is weaker and you grabbed ${BLK_GOLD} Gold.`);return true});
+ // computer enemies blockading me
+ S.blk=S.blk.filter(x=>{if(x.on!==S.me||isHuman(x.by))return true;
+  if(!S.owner.includes(x.by)||!isWar(S.me,x.by)||--x.left<=0){ev.push(`🚢 ${nm(x.by)}'s blockade of your coast is over.`);return false}
+  if(myShips(S.me)>0&&rnd()<.5){ev.push(`🚢 Your Battleships broke ${nm(x.by)}'s blockade!`);return false}
+  ev.push(`🚢 ${nm(x.by)} is blockading you: your Ports and trade routes make nothing (${x.left} more turn${x.left>1?'s':''}).`);return true});
+ if(S.owner.some((o,i)=>o===S.me&&T[i].co)&&!S.blk.some(x=>x.on===S.me&&!isHuman(x.by))){
+  const foes=[...S.war].filter(c=>!isHuman(c)&&S.owner.filter(o=>o===c).length>=8&&S.owner.some((o,i)=>o===c&&T[i].co));
+  if(foes.length&&rnd()<.08){const by=foes[ri(0,foes.length-1)];S.blk.push({by,on:S.me,left:AI_BLK_TURNS});ev.push(`🚢 ${nm(by)} started a blockade of your coast! Your Ports and trade routes make nothing for ${AI_BLK_TURNS} turns. Battleships can break it.`)}}}
+function blkLines(){blkInit();const mine=blkMine(),on=S.blk.filter(x=>x.on===S.me);if(!mine.length&&!on.length)return '';
+ return `<div class="sub">🚢 Blockades</div><div class="log">${mine.map(x=>`<p>You are blockading <b>${esc(nm(x.on))}</b> <button data-unblk="${x.on}" style="padding:2px 8px">Stop</button></p>`).join('')}${on.map(x=>`<p><b>${esc(nm(x.by))}</b> is blockading you${x.left?` (${x.left} more turn${x.left>1?'s':''})`:''}.</p>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
+ if(d.blk!=null){e.stopPropagation();blkInit();const o=+d.blk;if(!isWar(S.me,o)||blkBy(S.me,o)||myShips(S.me)<=blkMine().length)return;S.blk.push({by:S.me,on:o});S.acted=true;news(`🚢 You started a blockade of ${nm(o)}.`);note(o,`${nm(S.me)} is blockading your coast! Your Ports and trade routes make nothing until the war ends.`);accMedal('blk');sheet();paint();return}
+ if(d.unblk!=null){e.stopPropagation();blkInit();const o=+d.unblk;S.blk=S.blk.filter(x=>!(x.by===S.me&&x.on===o));news(`🚢 You stopped your blockade of ${nm(o)}.`);if(b.closest('#sheet'))sheet();else b.closest('p').remove();return}
+},true);
+
+// ---------- peace talks (v3.17) ----------
+let PT=null; // {c,gold,land,t}  gold>0: you pay them, gold<0: they pay you
+const heldFrom=(a,b)=>{const o=[];for(let i=0;i<N;i++)if(T[i].c===b&&S.owner[i]===a&&NAT[b].cap!==undefined)o.push(i);return o};
+function wantLand(c){// their smallest land that touches yours
+ let best=-1;for(let i=0;i<N;i++)if(S.owner[i]===c&&T[i].nb.some(j=>S.owner[j]===S.me)&&NAT[c].cap!==i&&(best<0||T[i].a<T[best].a))best=i;return best}
+function peaceChance(c,gold,land){const theirsLost=heldFrom(S.me,c).length,mineLost=myHomeLost(c);
+ const myArmy=myT().reduce((s,i)=>s+power(i),0)+(S.reserve.inf||0),their=S.army[top(c)]||5;
+ let ch=.3+.12*(theirsLost-mineLost)+(myArmy>their*.5?.15:-.1);
+ ch+=gold*.02;if(land==='back')ch+=.08*Math.max(1,theirsLost);if(land==='take')ch-=.25;
+ return Math.max(.03,Math.min(.95,ch))}
+function termsTxt(from,to,gold,land,t){const out=[];
+ if(gold>0)out.push(`${nm(from)} pays ${nm(to)} ${gold} Gold`);if(gold<0)out.push(`${nm(to)} pays ${nm(from)} ${-gold} Gold`);
+ if(land==='back')out.push(`${nm(from)} gives back the land it took from ${nm(to)}`);if(land==='take'&&t>=0)out.push(`${nm(to)} gives ${T[t].n} to ${nm(from)}`);
+ return out.length?out.join(', ')+'.':'Everyone keeps the land they hold now.'}
+function ptHTML(){const c=PT.c,held=heldFrom(S.me,c).length,tl=wantLand(c),money=S.gold+S.usd,human=isHuman(c);
+ const gch=[[-20,'They pay 20'],[-10,'They pay 10'],[-5,'They pay 5'],[0,'Nobody pays'],[5,'You pay 5'],[10,'You pay 10'],[20,'You pay 20']];
+ const lch=[['keep','Keep what everyone holds']];if(held)lch.push(['back',`Give back their land (${held})`]);if(tl>=0)lch.push(['take',`They give you ${T[tl].n}`]);
+ if(PT.land==='take')PT.t=tl;if(!lch.some(x=>x[0]===PT.land))PT.land='keep';
+ const ch=human?null:peaceChance(c,PT.gold,PT.land),word=ch==null?'':ch>=.65?'They will probably say yes':ch>=.35?'They might say yes':'They will probably say no';
+ return `<h2>🕊 Peace talks with ${esc(nm(c))}</h2><p class="note">Pick your deal. Paying them or giving land back makes a yes more likely. Asking for more makes it less likely.</p>
+ <div class="sub">💰 Gold</div><div class="chips">${gch.map(([v,l])=>`<button data-ptg="${v}" class="${PT.gold===v?'go':''}" ${v>0&&money<v?'disabled':''}>${l}</button>`).join('')}</div>
+ <div class="sub">🗺️ Land</div><div class="chips">${lch.map(([v,l])=>`<button data-ptl="${v}" class="${PT.land===v?'go':''}">${esc(l)}</button>`).join('')}</div>
+ <p style="margin-top:10px"><b>The deal:</b> ${esc(termsTxt(S.me,c,PT.gold,PT.land,PT.t))}</p>
+ ${human?`<p class="note">${esc(nm(c))} is a player. They answer on their turn.</p>`:`<p>${word} <b>(${Math.round(ch*100)}%)</b></p>`}
+ <div class="row"><button class="go" data-ptsend style="flex:1">${human?'Send the offer':'Offer this deal'}</button><button data-ptback style="flex:1">Back</button></div>`}
+// apply an agreed deal; a proposed to b
+function applyPeace(a,b,gold,land,t){peaceBoth(a,b);if(a===S.me||b===S.me){const o=a===S.me?b:a;S.war.delete(o);for(let p=0;p<NN;p++)if(S.master[p]===o)S.war.delete(p)}
+ const give=(i,to)=>{const from=S.owner[i];const ps=pst(from);if(ps&&S.units[i])for(const k of S.units[i])if(U[k].f==='M')ps.reserve[k]=(ps.reserve[k]||0)+1;S.units[i]=[];S.owner[i]=to;S.def[i]=2;if(S.flv)delete S.flv[i]};
+ if(gold>0&&(!isHuman(a)||payBy(a,gold))){const B=pst(b);if(B)B.gold+=gold}
+ if(gold<0){const g=-gold;if(!isHuman(b)||payBy(b,g)){const A=pst(a);if(A)A.gold+=g}}
+ if(land==='back')for(const i of heldFrom(a,b))give(i,b);
+ if(land==='take'&&t>=0&&S.owner[t]===b)give(t,a)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
+ if(d.ptalk!=null){e.stopPropagation();PT={c:+d.ptalk,gold:0,land:'keep',t:-1};showModal(ptHTML());return}
+ if(!PT)return;
+ if(d.ptg!=null){e.stopPropagation();PT.gold=+d.ptg;showModal(ptHTML());return}
+ if(d.ptl!=null){e.stopPropagation();PT.land=d.ptl;showModal(ptHTML());return}
+ if(b.hasAttribute('data-ptback')){e.stopPropagation();PT=null;diplo();return}
+ if(b.hasAttribute('data-ptsend')){e.stopPropagation();const {c,gold,land}=PT,t=land==='take'?wantLand(c):-1;PT=null;S.peaceTry[c]=S.turn;S.acted=true;
+  if(gold>0&&S.gold+S.usd<gold){diplo('Not enough money for that deal.');return}
+  if(isHuman(c)){ffInit();offer('peace',c,{gold,land,t});news(`You offered peace to ${nm(c)}: ${termsTxt(S.me,c,gold,land,t)}`);diplo(`Peace offer sent. ${nm(c)} will answer on their turn. You only pay if they say yes.`);return}
+  const ch=peaceChance(c,gold,land);
+  if(rnd()<ch){if(gold>0)pay(gold);if(gold<0)S.gold+=-gold;const g0=gold;applyPeace(S.me,c,0,land,t);S.happy+=2;news(`🕊 Peace with ${nm(c)}: ${termsTxt(S.me,c,g0,land,t)}`);refresh();drawTray();paint();diplo(`🕊 ${nm(c)} said yes! ${termsTxt(S.me,c,g0,land,t)} The war is over (+2 Happy).`)}
+  else diplo(`${nm(c)} said no to that deal. Try a better deal next turn, or win more battles first.`);
+  refresh();return}
 },true);
 
 // ================= player accounts (session only, v3.15) =================
@@ -1296,6 +1395,7 @@ const MEDALS={
  spy:['🕵','Secret Agent','Finish 3 spy jobs without getting caught'],
  empire:['🌍','Big Empire','Hold 50 territories'],
  tech:['🔬','Inventor','Finish all 3 technologies'],
+ blk:['🚢','Admiral','Start a blockade'],
  boss:['👑','Boss','Make another nation your puppet, vassal or satellite']};
 const P_LAND=2,P_WIN=100,P_MEDAL=25;
 let ACC=(()=>{try{return JSON.parse(sessionStorage.getItem('wgAcc'))||{list:[],cur:null}}catch(e){return {list:[],cur:null}}})();
@@ -1387,7 +1487,7 @@ window.__acc=()=>({ACC,accGame});
 const latOf=i=>(301-T[i].y)/3.27;
 const isWinter=()=>S.year%1===0; // 2026.5 = summer, 2027.0 = winter (northern half)
 const seasonName=w=>w?'Winter':'Summer';
-const coldNow=i=>{const l=latOf(i);return isWinter()?l>=45:l<=-40};
+const coldNow=i=>{if(!feat('weather'))return false;const l=latOf(i);return isWinter()?l>=45:l<=-40};
 // rough land types from position
 function biome(i){const l=latOf(i),x=T[i].x,a=Math.abs(l);
  if(a>=66)return 'ice';if(l>=55)return 'tundra';if(l>=47||l<=-42)return 'forest';
@@ -1402,7 +1502,7 @@ const CANADA_DEF=5;
 
 // ---------- weather ----------
 const WX={rain:['🌧️','Mud','Tanks and Panzers fight at half power here'],snow:['🌨️','Snow','No paratroopers can land here'],storm:['⛈️','Sea storm','Battleships can\'t attack to or from here'],heat:['🔥','Heat wave','Attacks here are 20% weaker'],clear:['☀️','Clear skies','Bombs hit harder here (−3 each)']};
-const wxOf=i=>(S&&S.wx&&S.wx[i])||null;
+const wxOf=i=>(S&&S.wx&&feat('weather')&&S.wx[i])||null;
 function genWx(winter){const w={};const n=Math.max(12,Math.round(N/14));
  for(let k=0;k<n;k++){const i=ri(0,N-1);if(w[i])continue;const l=latOf(i),cold=winter?l>=45:l<=-40,hot=biome(i)==='desert'&&!cold;
   const opts=['rain','rain','clear'];if(T[i].co)opts.push('storm','storm');if(cold||Math.abs(l)>=58)opts.push('snow','snow','snow');if(hot)opts.push('heat','heat','heat');w[i]=opts[ri(0,opts.length-1)]}
@@ -1421,7 +1521,7 @@ function wxNote(t){wxInit();const out=[];const w=wxOf(t);if(w)out.push(`${WX[w][
  return out.length?`<p class="note">${out.join('<br>')}</p>`:''}
 
 // ---------- disasters (rare, your land only) ----------
-function rollDisaster(){S.disaster=null;const r=rnd();const my=myT();if(!my.length)return;
+function rollDisaster(){S.disaster=null;if(!feat('disaster'))return;const r=rnd();const my=myT();if(!my.length)return;
  if(r<.025){const co=my.filter(i=>T[i].co&&S.units[i].some(k=>U[k].f==='E'));if(co.length){const i=co[ri(0,co.length-1)];const j=S.units[i].indexOf('port')>=0?S.units[i].indexOf('port'):S.units[i].findIndex(k=>U[k].f==='E');const k=S.units[i].splice(j,1)[0];if(k==='factory'&&!S.units[i].includes('factory'))delete S.flv[i];S.disaster={k:'hurricane',msg:`🌀 A hurricane hit ${T[i].n} and destroyed your ${U[k].n}!`}}}
  else if(r<.05){S.disaster={k:'drought',msg:'🏜️ Drought! Your factories made half the Gold this turn.'}}
  else if(r<.075){const i=my[ri(0,my.length-1)];let lost='';if(used(i)>=SLOTS[sizeOf(i)]&&S.units[i].length){lost=S.units[i].pop();if(lost==='factory'&&!S.units[i].includes('factory'))delete S.flv[i]}S.flood={t:i,turn:S.turn+1};S.disaster={k:'flood',msg:`🌊 Flood in ${T[i].n}! Nothing can be placed there next turn${lost?` and your ${U[lost].n} was washed away`:''}.`}}
@@ -1718,7 +1818,7 @@ setInterval(()=>{if(!NET)return;const now=Date.now();
  else for(const c of NET.conns.slice())if(c._seen&&now-c._seen>25000){c._seen=0;try{c.close()}catch(e){}hostLeft(c)}},8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET&&!NET.host&&!NET.retrying)netSend(NET.conns[0],{t:'ping'})});
 function onLeave(){if(!NET)return;try{NET.peer.destroy()}catch(e){}NET=null;$('#game').classList.remove('wait');closeModal();drawSetup()}
-function onStart(){const R=NET.room;R.started=true;theater=R.th;const list=R.players.map(p=>p.nat);closeModal();start(list[0],list);S.mpWho=R.players.map(p=>cleanWho(p.who));closeModal();sendState();netTurnUI(true)}
+function onStart(){const R=NET.room;R.started=true;theater=R.th;const list=R.players.map(p=>p.nat);closeModal();start(list[0],list);S.mpWho=R.players.map(p=>cleanWho(p.who));S.mode=R.mode||'complex';closeModal();sendState();netTurnUI(true)}
 function packState(){if(S.mp)mpSave(S.mp.cur);const base=TH_CACHE[TH.key].NAT.length;return {th:TH.key,seed,extra:NAT.slice(base),S:JSON.stringify(S,(k,v)=>v instanceof Set?{__set:[...v]}:v)}}
 function sendState(){if(!NET)return;netAll({t:'state',...packState()})}
 function applyState(m){const rev=v=>{if(typeof v==='string')return v.replace(/[<>"'`&]/g,'');if(v&&typeof v==='object'){if(Array.isArray(v.__set))return new Set(v.__set.map(rev));for(const k in v)v[k]=rev(v[k])}return v};
@@ -1738,24 +1838,25 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
  if(d.oncreate!=null)onCreate(d.oncreate==='1');else if(b.hasAttribute('data-onjoin')){const v=($('#oncode').value||'').trim().toUpperCase();if(v.length===5)onJoin(RP+v)}
  else if(d.onjoinpub!=null)onJoin(RP+'pub-'+d.onjoinpub);else if(b.hasAttribute('data-onfind'))onFind();
  else if(d.onpick!=null){const n=+d.onpick;if(NET.host){if(!NET.room.players.some(p=>p.nat===n))NET.room.players[0].nat=n;lobbyPush();lobby()}else netSend(NET.conns[0],{t:'pick',nat:n})}
- else if(b.hasAttribute('data-onstart'))onStart();else if(b.hasAttribute('data-new')&&NET){try{NET.peer.destroy()}catch(_){}NET=null;$('#game').classList.remove('wait')}else if(b.hasAttribute('data-onleave'))onLeave()},true);
+ else if(b.hasAttribute('data-onstart'))pickMode(m=>{NET.room.mode=m;onStart()});else if(b.hasAttribute('data-new')&&NET){try{NET.peer.destroy()}catch(_){}NET=null;$('#game').classList.remove('wait')}else if(b.hasAttribute('data-onleave'))onLeave()},true);
 $('#onlineBtn').onclick=()=>onlineMenu();
 drawSetup();
 window.__net=()=>NET;
 
 // ================= How to play (v3.16) =================
 const HOW=[
- ['🎯 The goal',`<p>You lead a nation. Take over the world, one turn at a time.</p><p>At the start you pick a <b>theater</b> (which map and year), a <b>nation</b>, a <b>goal</b> (how much of the world you need) and a <b>focus</b>.</p><p>Each turn is half a year. Reach your goal to win! 🏆</p><p class="note">You lose if you lose all your land, or if Happiness falls to −30 and your people overthrow you.</p>`],
+ ['🎯 The goal',`<p>You lead a nation. Take over the world, one turn at a time.</p><p>At the start you pick a <b>theater</b> (which map and year), a <b>nation</b>, a <b>goal</b> (how much of the world you need) and a <b>focus</b>.</p><p>Then you pick a <b>mode</b>: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> (adds weather, People, trade and technology) or 🔴 <b>Complex</b> (everything).</p><p>Each turn is half a year. Reach your goal to win! 🏆</p><p class="note">You lose if you lose all your land, or if Happiness falls to −30 and your people overthrow you.</p>`],
  ['🗺️ The map',`<p><b>Tap</b> any land to see who owns it. The panel at the bottom shows what you can do there.</p><p><b>Pinch</b> or use <b>+ / −</b> to zoom. Drag to move around.</p><p>The flag button switches the map between <b>flags</b>, <b>colors</b> and <b>terrain</b>.</p><p>Thick black lines are country borders. Thin lines are states and provinces.</p>`],
  ['🪖 Your army',()=>`<p>Buy troops in the <b>Shop</b>. They go to your <b>Reserve</b> (the tray at the bottom). <b>Drag</b> them onto your land.</p><div class="log">${['inf','shock','tank','panzer','plane','ship','def'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c} · ${U[k].p} power${U[k].dp?', +'+U[k].dp+' when defending':''}${U[k].x?`<br><small>${esc(U[k].x)}</small>`:''}</span></p>`).join('')}</div><p class="note">Each land has a few slots (3, 5 or 8, depending on its size).</p>`],
  ['⚔️ Attacking',`<p>1. Tap <b>your</b> land that has troops.<br>2. Tap the <b>enemy</b> land next to it.<br>3. Press <b>Attack</b>.</p><p>If your power is bigger than their defense, you take the land. A tie hurts them but you don't win it.</p><p>✈️ Planes can <b>bomb</b> land up to 3 away (−2 defense each) and drop paratroopers. 🚢 Battleships let a coast land attack any enemy coast.</p><p>📋 <b>Battle plan</b> lets you draw arrows to plan big attacks.</p><p class="note">Winning makes your people happy. Losing makes them sad.</p>`],
  ['💰 Money and People',`<p>You have <b>Gold</b> and <b>$</b> (cash). You get $5 free every turn. Factories and Ports make Gold.</p><p>😀 <b>Happiness</b> goes up when you win and down when you lose or make hard choices. Keep it above −30!</p><p>👥 <b>People</b> come from Cities. Trade them for cash, or use them to build Factories and Ports.</p><p>🎯 <b>Focus</b>: Military (stronger troops) or Economy (more Gold). You can switch 3 times.</p><p class="note">Sometimes the public asks you for something. Your answer changes Happiness or money.</p>`],
  ['🏭 Buildings',()=>`<div class="log">${['factory','port','city','house','prop'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c}<br><small>${esc(U[k].x)}</small></span></p>`).join('')}</div><p class="note">Demolish a building to get 75% of its money back.</p>`],
- ['🤝 Diplomacy',`<p>Press <b>Diplomacy</b> to see your wars, make peace, join or start an alliance, and see your puppets.</p><p>Beat a nation and take its capital to make it your <b>satellite</b>, <b>vassal</b> or <b>puppet</b>. They fight on your side.</p><p>If you are losing badly, you can <b>surrender</b> and become someone else's subject instead of losing everything.</p><p class="note">If someone says no, you can try again next turn.</p>`],
+ ['🤝 Diplomacy',`<p>Press <b>Diplomacy</b> to see your wars, hold <b>🕊 Peace talks</b> (offer or ask for Gold and land to end a war), join or start an alliance, and see your puppets.</p><p>Beat a nation and take its capital to make it your <b>satellite</b>, <b>vassal</b> or <b>puppet</b>. They fight on your side.</p><p>If you are losing badly, you can <b>surrender</b> and become someone else's subject instead of losing everything.</p><p class="note">If someone says no, you can try again next turn.</p>`],
  ['🌍 Buildings in other nations',`<p>Tap another nation's land to build there: <b>Factory</b>, <b>City</b>, <b>Propaganda Post</b> or <b>Military Base</b>. They have to say yes.</p><p>Every building makes them <b>7% more dependent</b> on you each turn:</p><div class="log"><p>20% They make fewer deals with others</p><p>30% They pay you 10% of their money</p><p>50% They become your satellite</p><p>70% They pay for your petitions</p><p>90% They become your puppet</p><p>100% They give you all their money and get half your flag</p></div><p class="note">A City abroad lets you invade from inside and train spies.</p>`],
  ['⚓ Trade routes',`<p>Build a <b>Port</b> (Shop, 15, by the sea). Tap another nation's coast land and press <b>Ask for a trade route</b>.</p><p>If they say yes, <b>you both get 3 Gold every turn</b>.</p><p>Each Port runs one route. A <b>sea storm</b> stops it for a turn, and <b>war</b> ends it.</p>`],
  ['🕵 Spies',`<p>You need a <b>City in their nation</b>. Tap their land, then send a spy for <b>5 People</b>:</p><div class="log"><p>👀 Peek at their army</p><p>💰 Steal Gold</p><p>🏭 Make them 7% more dependent</p></div><p>One spy per nation each turn. There's a <b>1 in 4</b> chance the spy gets caught (−7 Happy).</p>`],
  ['🔬 Technology',`<p>At the bottom of the Shop. Pay once, and it's ready in <b>2 turns</b>. One at a time.</p><div class="log"><p>❄️ <b>Snow gear</b> (20): winter doesn't hurt your attacks</p><p>🏭 <b>Better Factories</b> (25): +50% Gold from Factories and Ports</p><p>⛈️ <b>Storm ships</b> (20): Battleships attack in storms</p></div>`],
+ ['🚢 Blockades',`<p>At war with a nation by the sea? Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
  ['🌦️ Weather',`<p>Turns switch between ☀️ <b>summer</b> and ❄️ <b>winter</b>. In winter, attacks into cold northern land are weaker. Canada is the hardest to invade!</p><div class="log"><p>🌧️ Mud: tanks fight at half power</p><p>🌨️ Snow: no paratroopers</p><p>⛈️ Sea storm: no battleships</p><p>🔥 Heat: attacks 20% weaker</p></div><p>Press 🌦️ for the forecast. Watch out for hurricanes, droughts and floods!</p>`],
  ['👤 Players and friends',`<p>On the start screen press <b>Make a player</b>: pick a pretend name, design a flag and choose your land color. Players last until you close the game.</p><p>Earn points to rank up: Private → Sergeant → Captain → General → Emperor. Win <b>medals</b> too!</p><p>👥 <b>Players</b> lets 2 to 4 people take turns on one device. 🌐 <b>Play online with friends</b> makes a room your friends join with a code.</p><p class="note">Your game saves by itself. Press Continue to keep playing.</p>`]];
 let howPage=0;
