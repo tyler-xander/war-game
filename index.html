@@ -369,7 +369,9 @@ const U={
  shock:{n:'Shock Troop',s:'Shock',c:3,p:3,f:'M',mob:1},
  tank:{n:'Tank',s:'Tank',c:4,p:4,f:'M',mob:1},
  panzer:{n:'Panzer',s:'Panzer',c:5,p:5,f:'M',mob:1},
- plane:{n:'Bombing Plane',s:'Plane',c:3,p:2,f:'M',mob:1,x:'Bombs enemy land up to 3 away. Paratroopers: can attack land with no coast up to 4 away.'},
+ plane:{n:'Drone',s:'Drone',c:3,p:2,f:'M',mob:1,x:'Bombs enemy land up to 3 away. Can also drop paratroopers on land with no coast up to 4 away.'},
+ silo:{n:'Missile Silo',s:'Silo',c:20000,f:'E',x:'Lets you launch Nukes (1,000 each) at any land. A Nuke destroys 1 province.'},
+ hsilo:{n:'Hydrogen Silo',s:'H-Silo',c:999999,f:'E',x:'Lets you launch Hydrogen bombs (10,000 each). One destroys 5 provinces.'},
  ship:{n:'Battleship',s:'Ship',c:8,p:3,f:'M',mob:1,x:'Put it on land by the sea. That land can attack ANY enemy land that touches the sea.'},
  def:{n:'Defender',s:'Defend',c:1,p:2,dp:1,f:'M'},
  city:{n:'City',s:'City',c:10,f:'E',x:'Grows +1 Person every turn. Trade People for cash or use 15 to build a Factory.'},
@@ -379,12 +381,14 @@ const U={
  base:{n:'Military Base',s:'Base',c:10,f:'E',x:'Built in another nation. Station up to 3 troops there and attack from it.'},
  prop:{n:'Propaganda Post',s:'Propag.',c:7,f:'E',x:'+2 Happiness every turn.'}
 };
-const ORDER=['inf','shock','tank','panzer','plane','ship','def','port','city','factory','house','prop'];
+const ORDER=['inf','shock','tank','panzer','plane','ship','def','port','city','factory','house','prop','silo','hsilo'];
 function glyph(k,col){
  const tx=n=>`<text x="10" y="15" font-size="14" font-weight="800" text-anchor="middle" font-family="Saira Condensed,Inter" fill="${col}">${n}</text>`;
  return {inf:tx(1),shock:tx(2),panzer:tx(3),
   tank:`<path d="M10 4 L16.5 15.5 H3.5Z" fill="${col}"/>`,
-  plane:`<path d="M8.4 3.5h3.2v5h5v3.2h-5v5H8.4v-5h-5V8.5h5z" fill="${col}"/>`,
+  plane:`<path d="M5 5L15 15M15 5L5 15" stroke="${col}" stroke-width="2"/><circle cx="5" cy="5" r="2.6" fill="none" stroke="${col}" stroke-width="1.4"/><circle cx="15" cy="5" r="2.6" fill="none" stroke="${col}" stroke-width="1.4"/><circle cx="5" cy="15" r="2.6" fill="none" stroke="${col}" stroke-width="1.4"/><circle cx="15" cy="15" r="2.6" fill="none" stroke="${col}" stroke-width="1.4"/><rect x="8" y="8" width="4" height="4" fill="${col}"/>`,
+  silo:`<rect x="6" y="9" width="8" height="8" fill="${col}"/><path d="M10 2L13 8H7Z" fill="${col}"/>`,
+  hsilo:`<rect x="5" y="10" width="10" height="7" fill="${col}"/><path d="M10 1.5L13.5 9H6.5Z" fill="${col}"/><text x="10" y="16" font-size="6" font-weight="900" text-anchor="middle" fill="#000">H</text>`,
   ship:`<path d="M2.5 11.5h15l-2.5 4.5H5z" fill="${col}"/><rect x="7" y="8" width="6" height="3.5" fill="${col}"/><rect x="9.2" y="4" width="1.6" height="4" fill="${col}"/><rect x="12" y="9" width="5" height="1.2" fill="${col}"/>`,
   def:`<rect x="4.5" y="4.5" width="11" height="11" fill="${col}"/>`,
   city:`<rect x="3" y="9" width="4" height="8" fill="${col}"/><rect x="8" y="4" width="4.5" height="13" fill="${col}"/><rect x="13.5" y="7" width="3.5" height="10" fill="${col}"/>`,
@@ -460,7 +464,7 @@ const pw=()=>S.focus==='E'?.7:1;
 const power=i=>Math.round(uOf(i).reduce((s,k)=>s+(U[k].mob?U[k].p:0),0)*pw());
 const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0)+(canadaLand(i)?CANADA_DEF:0);
 function hops(from,lim){const d=new Map([[from,0]]),q=[from];while(q.length){const c=q.shift();if(d.get(c)>=lim)continue;for(const n of T[c].nb)if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d}
-function sources(t){const out=[];for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co&&(techHas('storm')||(wxOf(i)!=='storm'&&wxOf(t)!=='storm')))out.push(i);else if(us.includes('plane')&&!T[t].co&&(techHas('snow')||wxOf(t)!=='snow')&&hops(i,4).has(t))out.push(i)}return out}
+function sources(t){const out=[];if(S.waste&&S.waste[t])return out;for(const i of myT().concat(myBases())){if(power(i)<=0)continue;const us=uOf(i);if(T[i].nb.includes(t))out.push(i);else if(us.includes('ship')&&T[t].co&&T[i].co&&(techHas('storm')||(wxOf(i)!=='storm'&&wxOf(t)!=='storm')))out.push(i);else if(us.includes('plane')&&!T[t].co&&(techHas('snow')||wxOf(t)!=='snow')&&hops(i,4).has(t))out.push(i)}return out}
 function planesNear(t){let n=0;const by=[];for(const i of myT()){const free=S.units[i].filter(k=>k==='plane').length-(S.pUsed[i]||0);if(free>0&&hops(i,3).has(t)){n+=free;by.push([i,free])}}return {n,by}}
 function targets(){const s=new Set();for(const i of myT())for(const n of T[i].nb)if(!mine(n)&&!allies(S.owner[n],S.me))s.add(n);return s}
 const capital=()=>mine(NAT[S.me].cap)?NAT[S.me].cap:myT()[0];
@@ -521,7 +525,7 @@ function natFlagSvg(c,d=0){const n=NAT[c];if(d===0){const m=fullBy(c);if(m>=0)re
 function flagPat(c){return `<pattern id="fl${c}" patternUnits="userSpaceOnUse" x="0" y="0" width="1" height="1" viewBox="0 0 30 20" preserveAspectRatio="xMidYMid slice">${natFlagSvg(c)}</pattern>`}
 function buildFlags(){$('#flagdefs').innerHTML=NAT.map((n,c)=>flagPat(c)).join('')}
 function flagIcon(c,w=22){return `<svg width="${w}" height="${Math.round(w*2/3)}" viewBox="0 0 30 20" style="vertical-align:-3px;border-radius:2px;outline:1px solid #0006">${natFlagSvg(c)}</svg>`}
-function fillOf(i){const o=S.owner[i];if(mapMode===2)return BIOME_COL[biome(i)];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--mine,var(--me))';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
+function fillOf(i){const o=S.owner[i];if(S.waste&&S.waste[i])return '#5b6b12';if(mapMode===2)return BIOME_COL[biome(i)];if(flagMode)return `url(#fl${o<0?T[i].c:o})`;if(o===S.me)return 'var(--mine,var(--me))';if(o>=0&&S.master[o]===S.me)return '#8fe9f5';if(o>=0&&S.master[o]>=0)return `color-mix(in srgb, ${baseCol(S.master[o])} 60%, #ffffff 25%)`;return baseCol(o)}
 function paint(){
  const ps=$('#countries').children;
  for(let i=0;i<N;i++){const f=fillOf(i);if(ps[i]._f!==f){ps[i]._f=f;ps[i].style.fill=f}ps[i].classList.toggle('me',S.owner[i]===S.me||(S.mayor&&i===S.mayor.city));ps[i].style.opacity=flagMode&&S.owner[i]<0?'.45':'';ps[i].classList.toggle('sub',S.owner[i]>=0&&S.master[S.owner[i]]===S.me)}
@@ -650,19 +654,19 @@ function sheet(){
   if(neu)h+='<span class="badge">Neutral</span>';else{h+=`<span class="badge" style="border-color:${baseCol(o)}">${esc(nm(o))}</span>`;if(S.master[o]>=0)h+=`<span class="badge">${SUBJ[subjOf(o)].n} of ${esc(nm(S.master[o]))}</span>`;if(blocOf(top(o)))h+=`<span class="badge">${esc(blocOf(top(o)))}</span>`;h+=al?'<span class="badge me">Ally</span>':war?'<span class="badge hot">At war</span>':'<span class="badge">At peace</span>'}
   if(st)h+='<span class="badge g">Stalemate · win by 4+</span>';
   h+=`</div>`;
-  h+=foreignSheetHTML(i);
+  h+=foreignSheetHTML(i)+nukeHTML(i);
   if(al){h+=`<p class="note">${esc(nm(o))} is on your side. Allies and puppets don't fight each other.</p>`}
   else{
-   h+=`<p class="note">Troops: <b>${S.seen&&S.seen[i]===S.turn?'about '+S.def[i]+' (spotted by bombers)':'hidden'}</b>. Win: Happy ${fmt(MOD[sz].V)} · Tie: ${fmt(MOD[sz].S)} · Lose: ${fmt(MOD[sz].L)}</p>`;
+   h+=`<p class="note">Troops: <b>${S.seen&&S.seen[i]===S.turn?'about '+S.def[i]+' (spotted by drones)':'hidden'}</b>. Win: Happy ${fmt(MOD[sz].V)} · Tie: ${fmt(MOD[sz].S)} · Lose: ${fmt(MOD[sz].L)}</p>`;
    h+=warnText(o);
    const src=sources(i);
-   if(!src.length)h+=`<p class="note">To attack you need a bordering territory with troops, a Battleship on the coast, or a Plane nearby.</p>`;
+   if(!src.length)h+=`<p class="note">To attack you need a bordering territory with troops, a Battleship on the coast, or a Drone nearby.</p>`;
    else{if(S.src==null||!src.includes(S.src))S.src=src[0];
     h+=`<div class="sub">Attack from</div><div class="chips">${src.map(s=>`<button data-src="${s}" class="${S.src===s?'sel':''}">${esc(T[s].n)} · ${power(s)}${mine(s)?'':' (base)'}${T[s].nb.includes(i)?'':uOf(s).includes('ship')&&T[i].co&&T[s].co?' (ship)':' (paratroopers)'}</button>`).join('')}</div>`;
     if(st)h+=`<div class="sub"><label for="draft">Draft population: ${S.draft}% (+${S.draft/15*3} power, −${S.draft/15} Happy)</label></div><input id="draft" type="range" min="0" max="85" step="15" value="${S.draft}" style="margin-bottom:10px">`;
     h+=`<button class="red" data-atk="1" style="width:100%;margin-bottom:8px">Attack with ${wxAtk(S.src,i,power(S.src))+(st?S.draft/15*3:0)} power</button>`}
    const pl=planesNear(i);
-   h+=pl.n?`<button data-bomb="1" style="width:100%;margin-bottom:12px">Bomb it with ${pl.n} plane${pl.n>1?'s':''} (−2 defense each)</button>`:`<p class="note">Bombing Planes within 3 provinces can bomb here.</p>`;
+   h+=pl.n?`<button data-bomb="1" style="width:100%;margin-bottom:12px">Bomb it with ${pl.n} drone${pl.n>1?'s':''} (−2 defense each)</button>`:`<p class="note">Drones within 3 provinces can bomb here.</p>`;
   }
  }
  h+=wxNote(i);el.innerHTML=h;
@@ -729,9 +733,9 @@ function bomb(t){
  const pl=planesNear(t);if(!pl.n)return;const dec=provoke(t);let lost=0,hit=0;
  for(const [i,n] of pl.by){S.pUsed[i]=(S.pUsed[i]||0)+n;for(let k=0;k<n;k++){hit+=wxOf(t)==='clear'?3:2;if(rnd()<.2){const j=S.units[i].indexOf('plane');if(j>=0){S.units[i].splice(j,1);lost++;S.pUsed[i]--}}}}
  const before=S.def[t];S.def[t]=Math.max(0,S.def[t]-hit);S.seen=S.seen||{};S.seen[t]=S.turn;
- news(`Your planes bombed ${T[t].n}: defense ${before} → ${S.def[t]}${lost?`, ${lost} plane${lost>1?'s':''} shot down`:''}.`);
- showModal(`${BOOM}<h2 style="text-align:center">Bombs away!</h2><p>${pl.n} plane${pl.n>1?'s':''} bombed <b>${esc(T[t].n)}</b>.</p><div class="math"><span>${before}</span> → <span class="w">${S.def[t]}</span></div><p class="note" style="text-align:center">Enemy defense, spotted by your bombers.</p>
-  ${lost?`<p style="color:#ffb3a3">${lost} plane${lost>1?'s were':' was'} shot down.</p>`:''}${dec.length?`<p style="color:#ffb3a3"><b>${dec.slice(0,8).map(x=>esc(nm(x))).join(', ')}</b> declared war on you!</p>`:''}
+ news(`Your drones bombed ${T[t].n}: defense ${before} → ${S.def[t]}${lost?`, ${lost} drone${lost>1?'s':''} shot down`:''}.`);
+ showModal(`${BOOM}<h2 style="text-align:center">Bombs away!</h2><p>${pl.n} drone${pl.n>1?'s':''} bombed <b>${esc(T[t].n)}</b>.</p>${NAT[S.me].n==='Cuba'?'<p style="font-size:20px;font-weight:900;color:var(--gold);text-align:center">WOW YOU BOMBED with a $200 Amazon drone 📦😂</p>':''}<div class="math"><span>${before}</span> → <span class="w">${S.def[t]}</span></div><p class="note" style="text-align:center">Enemy defense, spotted by your drones.</p>
+  ${lost?`<p style="color:#ffb3a3">${lost} drone${lost>1?'s were':' was'} shot down.</p>`:''}${dec.length?`<p style="color:#ffb3a3"><b>${dec.slice(0,8).map(x=>esc(nm(x))).join(', ')}</b> declared war on you!</p>`:''}
   <button class="go" data-close style="width:100%">OK</button>`);
  afterAction();
 }
@@ -787,7 +791,7 @@ $('#endBtn').onclick=()=>{
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
  S.gold+=g+pg;S.usd+=5;S.reserve.inf=(S.reserve.inf||0)+vol;S.happy+=pp;if(W){S.turn++;S.year+=.5;wxNextTurn()}S.pUsed={};
  S.calm=S.acted?0:S.calm+1;S.idle=S.acted?0:(S.idle||0)+1;S.acted=false;
- S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);mechTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
+ S.arrows=[];const ev=[];if(cityN)ev.push(`🏙 Your ${cityN} cit${cityN>1?'ies':'y'} grew: +${cityN} People (you have ${S.people}).`);ffTurn(ev);mechTurn(ev);wasteTurn(ev);if(S.disaster)ev.unshift(S.disaster.msg);
  // history events
  for(const e of TH.events){if(!W||e.turn!==S.turn)continue;const j=e.join?nat(e.join):-2;if(!e.peace&&!e.free&&(j<0||S.owner.every(o=>o!==j)))continue;
   if(e.peace){const [A,B]=e.peace.map(nat);S.aiw=S.aiw.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));if(A===S.me)S.war.delete(B);if(B===S.me)S.war.delete(A);if(e.msg)ev.push('History: '+e.msg);continue}
@@ -1396,6 +1400,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   refresh();return}
 },true);
 
+// ---------- nukes (v3.20) ----------
+const NUKE={nuke:{n:'Nuke',silo:'silo',c:1000,r:1,hap:10,waste:10},hbomb:{n:'Hydrogen bomb',silo:'hsilo',c:10000,r:5,hap:25,waste:15}};
+const hasSilo=k=>myT().some(i=>S.units[i].includes(k));
+function nukeHTML(i){if(S.owner[i]===S.me||(S.waste&&S.waste[i]))return '';let h='';
+ for(const [k,x] of Object.entries(NUKE)){if(!hasSilo(x.silo))continue;const m=S.gold+S.usd,done=S.nukeT===S.turn;
+  h+=`<button class="red" data-nuke="${k}" style="width:100%;margin-bottom:8px" ${m<x.c||done?'disabled':''}>☢️ Launch ${x.n} (${x.c.toLocaleString()})${x.r>1?` · destroys ${x.r} provinces`:''}</button>`}
+ if(h&&S.nukeT===S.turn)h+=`<p class="note">You already launched this turn.</p>`;
+ return h?`<div class="sub">☢️ Nuclear</div>${h}<p class="note">Destroyed land turns into nuclear waste. Nobody can go there for a long time. The whole world gets angry (−Happy).</p>`:''}
+function nukeTiles(t,r){const out=[t],seen=new Set([t]);let q=[t];while(out.length<r&&q.length){const nx=[];for(const a of q)for(const b of T[a].nb){if(seen.has(b))continue;seen.add(b);if(S.owner[b]!==S.me&&out.length<r){out.push(b);nx.push(b)}}q=nx}return out}
+function launch(t,k){const x=NUKE[k];if(!x||S.gold+S.usd<x.c||!hasSilo(x.silo)||S.owner[t]===S.me)return;pay(x.c);S.nukeT=S.turn;S.acted=true;
+ const dec=S.owner[t]>=0?provoke(t):[];S.waste=S.waste||{};const hit=nukeTiles(t,x.r);
+ for(const i of hit){S.owner[i]=-1;S.units[i]=[];S.def[i]=0;S.waste[i]=x.waste;if(S.flv)delete S.flv[i];S.abroad&&(S.abroad=S.abroad.filter(e=>e.t!==i))}
+ S.happy-=x.hap;news(`☢️ You launched a ${x.n} at ${T[t].n}. ${hit.length} province${hit.length>1?'s':''} destroyed. −${x.hap} Happy.`);
+ refresh();drawTray();sheet();paint();
+ showModal(`<div style="font-size:70px;text-align:center">☢️</div><h2 style="text-align:center">${x.n.toUpperCase()}!</h2><p>${hit.map(i=>`<b>${esc(T[i].n)}</b>`).join(', ')} ${hit.length>1?'are':'is'} gone. Now it's nuclear waste for ${x.waste} turns.</p><p style="color:#ffb3a3">The world is shocked: −${x.hap} Happy.</p>${dec.length?`<p style="color:#ffb3a3"><b>${dec.slice(0,8).map(c=>esc(nm(c))).join(', ')}</b> declared war on you!</p>`:''}<button class="go" data-close style="width:100%">OK</button>`)}
+function wasteTurn(ev){if(!S.waste)return;for(const i of Object.keys(S.waste)){if(--S.waste[i]<=0){delete S.waste[i];S.def[i]=1;ev.push(`☢️ The nuclear waste in ${T[i].n} is gone. The land is empty now.`)}}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||b.dataset.nuke==null)return;e.stopPropagation();launch(S.sel,b.dataset.nuke)},true);
+
 // ================= player accounts (session only, v3.15) =================
 // Kept in sessionStorage: gone when the game/app is closed. Nothing leaves the device (except name+flag shown in online rooms).
 const RANKS=[['Private',0],['Sergeant',50],['Captain',150],['General',350],['Emperor',700]];
@@ -1530,7 +1552,7 @@ function wxAtk(s,t,p){wxInit();let v=p;const w=wxOf(t);
  if(w==='heat')v*=.8;
  if(coldNow(t)&&!techHas('snow'))v*=canadaLand(t)?.6:.75;
  return Math.max(0,Math.round(v))}
-function wxNote(t){wxInit();const out=[];const w=wxOf(t);if(w)out.push(`${WX[w][0]} <b>${WX[w][1]}</b>: ${WX[w][2]}.`);
+function wxNote(t){wxInit();const out=[];if(S.waste&&S.waste[t])out.push(`☢️ <b>Nuclear waste</b>: nobody can go here for ${S.waste[t]} more turn${S.waste[t]>1?'s':''}.`);const w=wxOf(t);if(w)out.push(`${WX[w][0]} <b>${WX[w][1]}</b>: ${WX[w][2]}.`);
  if(coldNow(t))out.push(`❄️ <b>${seasonName(isWinter())}</b> cold: attacks here are ${canadaLand(t)?'40':'25'}% weaker.`);
  if(canadaLand(t))out.push(`🍁 <b>Canada</b> is the hardest place to invade: +${CANADA_DEF} defense.`);
  return out.length?`<p class="note">${out.join('<br>')}</p>`:''}
@@ -1870,7 +1892,7 @@ const HOW=[
  ['🎯 The goal',`<p>You lead a nation. Take over the world, one turn at a time.</p><p>At the start you pick a <b>theater</b> (which map and year), a <b>nation</b>, a <b>goal</b> (how much of the world you need) and a <b>focus</b>.</p><p>Then you pick a <b>mode</b>: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> (adds weather, People, trade and technology) or 🔴 <b>Complex</b> (everything).</p><p>⏱ Want a quick game? Turn on the <b>10-minute game</b> when you pick the mode. When the clock hits zero, you get a score.</p><p>Each turn is half a year. Reach your goal to win! 🏆</p><p class="note">You lose if you lose all your land, or if Happiness falls to −30 and your people overthrow you.</p>`],
  ['🗺️ The map',`<p><b>Tap</b> any land to see who owns it. The panel at the bottom shows what you can do there.</p><p><b>Pinch</b> or use <b>+ / −</b> to zoom. Drag to move around.</p><p>The flag button switches the map between <b>flags</b>, <b>colors</b> and <b>terrain</b>.</p><p>Thick black lines are country borders. Thin lines are states and provinces.</p>`],
  ['🪖 Your army',()=>`<p>Buy troops in the <b>Shop</b>. They go to your <b>Reserve</b> (the tray at the bottom). <b>Drag</b> them onto your land.</p><div class="log">${['inf','shock','tank','panzer','plane','ship','def'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c} · ${U[k].p} power${U[k].dp?', +'+U[k].dp+' when defending':''}${U[k].x?`<br><small>${esc(U[k].x)}</small>`:''}</span></p>`).join('')}</div><p class="note">Each land has a few slots (3, 5 or 8, depending on its size).</p>`],
- ['⚔️ Attacking',`<p>1. Tap <b>your</b> land that has troops.<br>2. Tap the <b>enemy</b> land next to it.<br>3. Press <b>Attack</b>.</p><p>If your power is bigger than their defense, you take the land. A tie hurts them but you don't win it.</p><p>✈️ Planes can <b>bomb</b> land up to 3 away (−2 defense each) and drop paratroopers. 🚢 Battleships let a coast land attack any enemy coast.</p><p>📋 <b>Battle plan</b> lets you draw arrows to plan big attacks.</p><p class="note">Winning makes your people happy. Losing makes them sad.</p>`],
+ ['⚔️ Attacking',`<p>1. Tap <b>your</b> land that has troops.<br>2. Tap the <b>enemy</b> land next to it.<br>3. Press <b>Attack</b>.</p><p>If your power is bigger than their defense, you take the land. A tie hurts them but you don't win it.</p><p>🛸 Drones can <b>bomb</b> land up to 3 away (−2 defense each) and drop paratroopers. ☢️ With a Missile Silo you can launch <b>Nukes</b>, and with a Hydrogen Silo, <b>Hydrogen bombs</b>. 🚢 Battleships let a coast land attack any enemy coast.</p><p>📋 <b>Battle plan</b> lets you draw arrows to plan big attacks.</p><p class="note">Winning makes your people happy. Losing makes them sad.</p>`],
  ['💰 Money and People',`<p>You have <b>Gold</b> and <b>$</b> (cash). You get $5 free every turn. Factories and Ports make Gold.</p><p>😀 <b>Happiness</b> goes up when you win and down when you lose or make hard choices. Keep it above −30!</p><p>👥 <b>People</b> come from Cities. Trade them for cash, or use them to build Factories and Ports.</p><p>🎯 <b>Focus</b>: Military (stronger troops) or Economy (more Gold). You can switch 3 times.</p><p class="note">Sometimes the public asks you for something. Your answer changes Happiness or money.</p>`],
  ['🏭 Buildings',()=>`<div class="log">${['factory','port','city','house','prop'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c}<br><small>${esc(U[k].x)}</small></span></p>`).join('')}</div><p class="note">Demolish a building to get 75% of its money back.</p>`],
  ['🤝 Diplomacy',`<p>Press <b>Diplomacy</b> to see your wars, hold <b>🕊 Peace talks</b> (offer or ask for Gold and land to end a war), join or start an alliance, and see your puppets.</p><p>Beat a nation and take its capital to make it your <b>satellite</b>, <b>vassal</b> or <b>puppet</b>. They fight on your side.</p><p>If you are losing badly, you can <b>surrender</b> and become someone else's subject instead of losing everything.</p><p class="note">If someone says no, you can try again next turn.</p>`],
