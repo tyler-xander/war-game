@@ -1,1 +1,1 @@
-v3.15 (2027-01-01): trade routes, spies, technology, session player accounts
+v3.16 (2027-01-01): How to play guide
