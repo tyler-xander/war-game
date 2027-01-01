@@ -1,1 +1,1 @@
-v3.13 (2026-12-31): seasons, weather, disasters, forecast, terrain map, Canada, City invasions
+v3.14 (2027-01-01): slower zoom, strong country borders, smaller panel, online 5-minute reconnect
