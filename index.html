@@ -157,11 +157,6 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
     <div class="lab">National focus (you can switch 3 times)</div>
     <div class="row" id="focuses"></div>
   </div>
-  <div>
-    <div class="lab"><label for="goal">How much of the world do you want to conquer?</label></div>
-    <div class="big" id="goalOut">50%</div>
-    <input id="goal" type="range" min="1" max="100" step="1" value="50">
-  </div>
   <button class="go" id="deploy" style="min-height:54px;font-size:18px">Deploy to command</button>
   <button id="onlineBtn" style="min-height:48px;font-size:16px">🌐 Play online with friends</button>
   <p class="mock">WWI, WWII and the Cold War use real 1914, 1939 and 1960 borders.</p>
@@ -175,7 +170,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
     <div class="stat" title="People"><i>Ppl</i><span id="sPpl">0</span></div><div class="stat" title="Happiness"><i>Happy</i><span id="sHap">20</span></div>
     <button id="focusBtn" aria-label="National focus"></button>
   </div>
-  <div id="goalbar" aria-hidden="true"><div id="goalFill"></div><span id="goalMark"></span></div>
+  <div id="goalbar" aria-hidden="true"><div id="goalFill"></div></div>
   <div id="mapwrap">
     <svg id="map" role="img" aria-label="World map"><defs id="flagdefs"></defs><g id="vp"><g id="countries"></g><g id="natb"></g><g id="targets"></g><g id="selg"></g><g id="tokg"></g></g></svg>
     <div id="legend"><div><em style="background:var(--me)"></em>You</div><div><b></b>Can attack</div><div><em style="background:#56606c"></em>Neutral</div></div>
@@ -442,7 +437,6 @@ $('#theaters').onclick=e=>{const b=e.target.closest('[data-th]');if(!b||b.datase
 $('#focuses').onclick=e=>{const b=e.target.closest('[data-fo]');if(b){focus0=b.dataset.fo;drawSetup()}};
 $('#nlist').onclick=e=>{const b=e.target.closest('[data-n]');if(b){pick=+b.dataset.n;drawSetup()}};
 $('#nsearch').oninput=drawSetup;
-$('#goal').oninput=e=>$('#goalOut').textContent=e.target.value+'%';
 $('#deploy').onclick=()=>{if(pick==null)return;if(players>1){mpNames.push(ppTyped())}if(players>1&&mpPicks.length<players-1){mpPicks.push(pick);pick=null;$('#nsearch').value='';const pn=$('#pname');if(pn)pn.value='';drawSetup();window.scrollTo(0,0);return}const list=[...mpPicks,pick];mpPicks=[];pickMode(m=>{start(list[0],list);setMode(m)})};
 
 // ================= rules helpers =================
@@ -477,7 +471,7 @@ function start(me,list){
  useTheater(theater);try{accStart(me)}catch(e){}
  seed=Date.now()%100000;
  const mt=tOf(me),neu=new Set(TH.neutral.map(nat));for(const [p,m] of TH.vassals||[])if(neu.has(nat(m)))neu.add(nat(p));for(const c of (list||[me]))neu.delete(c);
- S={me,turn:0,year:TH.year,gold:30,usd:0,happy:20,focus:focus0,switches:3,goal:+$('#goal').value,
+ S={me,turn:0,year:TH.year,gold:30,usd:0,happy:20,focus:focus0,switches:3,goal:100,
   base:mt.reduce((s,i)=>s+T[i].a,0)/mt.length,
   owner:T.map(t=>neu.has(t.c)?-1:t.c),units:T.map(()=>[]),flv:{},reserve:{},def:[],war:new Set(),aiw:[],wn:{},stale:new Set(),flips:T.map(()=>0),revolt:{},
   blocs:{},master:NAT.map(()=>-1),myAlliance:null,pUsed:{},calm:0,acted:false,arrows:[],encDone:new Set(),
@@ -495,7 +489,7 @@ function start(me,list){
  S.units[cap]=['factory','inf','inf','def','inf'].slice(0,SLOTS[sizeOf(cap)]);
  for(const i of mt)if(i!==cap)S.units[i]=['inf'];
  S.reserve={inf:3};
- news(`${TH.label}, ${S.year}. You took command of ${nm(me)}${mt.length>1?' ('+mt.length+' territories)':''}. Goal: ${S.goal}% of the world.`);
+ news(`${TH.label}, ${S.year}. You took command of ${nm(me)}${mt.length>1?' ('+mt.length+' territories)':''}. Win by taking over every other nation (puppets count).`);
  if(blocOf(me))news(`You are in the ${blocOf(me)}. Allies won't attack you.`);
  if(S.master[me]>=0)news(`You are a ${S.subj[me]||'puppet'} of ${nm(S.master[me])}.`);
  news(S.war.size?`You start at war with ${[...S.war].map(nm).join(', ')}.`:'You start at peace.');
@@ -633,7 +627,7 @@ function refresh(){
  $('#sGold').textContent=S.gold>=1e6?(S.gold>=1e9?(S.gold/1e9).toFixed(S.gold>=1e10?0:1)+'B':(S.gold/1e6).toFixed(S.gold>=1e7?0:1)+'M'):S.gold>=1e5?Math.floor(S.gold/1e3)+'k':S.gold;$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
  $('#focusBtn').textContent=S.focus==='M'?'Military':'Economy';
- const pct=goalPct();$('#goalFill').style.width=Math.min(100,pct)+'%';$('#goalMark').style.left=S.goal+'%';
+ const pct=goalPct();$('#goalFill').style.width=Math.min(100,pct)+'%';
  paint();
 }
 const news=t=>S.log.unshift([S.year.toFixed(1),t]);
@@ -998,7 +992,7 @@ function checkHappy(){
   setTimeout(()=>showModal(`<h2>${th===-7?'Revolt!':'Rebellion!'}</h2><p>Happiness hit ${S.happy}. ${p*100}% of your land rises up.</p><p>${gone.length?gone.slice(0,12).map(i=>esc(T[i].n)).join(', ')+(gone.length>12?' and '+(gone.length-12)+' more':'')+' became Neutral.':'You only hold your capital, so nothing broke away.'}</p><button class="go" data-close style="width:100%">OK</button>`),50)}}
  if(S.happy<=-30&&!S.over){S.over=true;setTimeout(()=>showModal(`<h2>Overthrown</h2><p>Happiness fell to ${S.happy}. Your government collapsed. Game over.</p><button class="go" data-new style="width:100%">New game</button>`),60)}
 }
-function checkGoal(){if(S.goalDone)return;const pct=goalPct();if(pct>=S.goal){S.goalDone=true;accWin();setTimeout(()=>showModal(`<h2>Goal reached!</h2><p>You control ${pct.toFixed(1)}% of the world (puppets count). Your goal was ${S.goal}%.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
+function checkGoal(){if(S.goalDone||S.god||S.mp)return;const mine=new Set([...myT(),...myPuppetT()]);const rest=S.owner.some((o,i)=>o>=0&&!mine.has(i));const pct=goalPct();if(!rest){S.goalDone=true;accWin();setTimeout(()=>showModal(`<h2>🏆 You conquered the world!</h2><p>Every other nation is gone or is your puppet. You control ${pct.toFixed(1)}% of the world.</p><div class="row"><button class="go" data-close style="flex:1">Keep playing</button><button data-new style="flex:1">End game</button></div>`),80)}}
 window.__wg=()=>({S,T,NAT,sources,select,drop});
 // first drawSetup() runs at the end of extra.js
 
@@ -2011,7 +2005,7 @@ const _ans=answerOffer;answerOffer=function(yes){const j=S.offers.findIndex(x=>x
  note(f,msg);refresh();drawTray();sheet();paint();closeModal(true)};
 // ---------- teams ----------
 function teamSetup(){const L=S.mp.list;for(const c of L)for(const k in S.blocs)S.blocs[k].delete(c);S.blocs[TEAMS[0]]=new Set(L.filter((c,j)=>j%2===0));S.blocs[TEAMS[1]]=new Set(L.filter((c,j)=>j%2===1));
- L.forEach((a,j)=>L.forEach((b,k)=>{if(j%2!==k%2)S.mp.ps[j].war.add(b)}));S.mp.teams=true;news(`👥 Red Team: ${L.filter((c,j)=>j%2===0).map(nm).join(', ')}. Blue Team: ${L.filter((c,j)=>j%2===1).map(nm).join(', ')}.`)}
+ S.mp.teams=true;news(`👥 Red Team: ${L.filter((c,j)=>j%2===0).map(nm).join(', ')}. Blue Team: ${L.filter((c,j)=>j%2===1).map(nm).join(', ')}.`)}
 document.getElementById('ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;
  if(b.hasAttribute('data-napbrk')&&napPend){const x=napPend;napPend=null;closeModal();napBreak(x.p);x.fn();e.stopPropagation();return}
  if(b.hasAttribute('data-leave')&&teamOf(S.me)){e.stopPropagation();const mine0=teamOf(S.me),other=TEAMS.find(t=>t!==mine0);S.blocs[mine0].delete(S.me);const ot=[...S.blocs[other]].filter(c=>S.owner.includes(c));
@@ -2527,7 +2521,7 @@ const _refreshC=refresh;refresh=function(){const r=_refreshC.apply(this,argument
 
 // ================= How to play (v3.16) =================
 const HOW=[
- ['🎯 The goal',`<p>You lead a nation. Take over the world, one turn at a time.</p><p>At the start you pick a <b>theater</b> (which map and year), a <b>nation</b>, a <b>goal</b> (how much of the world you need) and a <b>focus</b>.</p><p>Then you pick a <b>mode</b>: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> (adds weather, People, trade and technology) or 🔴 <b>Complex</b> (everything).</p><p>Each turn is half a year. Reach your goal to win! 🏆</p><p class="note">You lose if you lose all your land, or if Happiness falls to −30 and your people overthrow you.</p>`],
+ ['🎯 The goal',`<p>You lead a nation. Take over the world, one turn at a time.</p><p>At the start you pick a <b>theater</b> (which map and year), a <b>nation</b>, and a <b>focus</b>.</p><p>Then you pick a <b>mode</b>: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> (adds weather, People, trade and technology) or 🔴 <b>Complex</b> (everything).</p><p>Each turn is half a year. Take over every other nation to win! 🏆 (Puppets count.)</p><p class="note">You lose if you lose all your land, or if Happiness falls to −30 and your people overthrow you.</p>`],
  ['🗺️ The map',`<p><b>Tap</b> any land to see who owns it. The panel at the bottom shows what you can do there.</p><p><b>Pinch</b> or use <b>+ / −</b> to zoom. Drag to move around.</p><p>The flag button switches the map between <b>flags</b>, <b>colors</b> and <b>terrain</b>.</p><p>Thick black lines are country borders. Thin lines are states and provinces.</p>`],
  ['🪖 Your army',()=>`<p>Buy troops in the <b>Shop</b>. They go to your <b>Reserve</b> (the tray at the bottom). <b>Drag</b> them onto your land.</p><div class="log">${['inf','shock','tank','panzer','plane','ship','def'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c} · ${U[k].p} power${U[k].dp?', +'+U[k].dp+' when defending':''}${U[k].x?`<br><small>${esc(U[k].x)}</small>`:''}</span></p>`).join('')}</div><p class="note">Each land has a few slots (3, 5 or 8, depending on its size).</p>`],
  ['⚔️ Attacking',`<p>Only the troops you need go in. The rest stay home. A nation that loses 60% of its land <b>gives up</b>, and you pick what it becomes.</p><p>1. Tap <b>your</b> land that has troops.<br>2. Tap the <b>enemy</b> land next to it.<br>3. Press <b>Attack</b>.</p><p>If your power is bigger than their defense, you take the land. A tie hurts them but you don't win it.</p><p>🛸 Drones can <b>bomb</b> land up to 3 away (−2 defense each) and drop paratroopers. ☢️ With a Missile Silo you can launch <b>Nukes</b>, and with a Hydrogen Silo, <b>Hydrogen bombs</b>. 🚢 Battleships let a coast land attack any enemy coast.</p><p>📋 <b>Battle plan</b> lets you draw arrows to plan big attacks.</p><p class="note">Winning makes your people happy. Losing makes them sad.</p>`],
@@ -2540,7 +2534,7 @@ const HOW=[
  ['🚢 Blockades',`<p>You can blockade <b>any</b> nation by the sea, even one you're not at war with (like Britain blockading Norway). It costs you <b>3 Happy a turn</b> if you're at war with them and <b>5 Happy a turn</b> if you're not. Blockaded nations can't trade or sell minerals. Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
  ['👥 Pass and play',`<p>Play with up to <b>8 people on one device</b>. Tap how many players at the start, type each name, and everyone picks a nation.</p><p>When you end your turn, a <b>pass the device</b> screen hides the game until the next player taps their name. Then they see what they lost or won since their last turn and who is winning.</p><p class="note">The world moves on after everyone has played.</p>`],
  ['🤝 Pacts, threats and deals',`<p>Tap another nation's land (when you're at peace) to:</p><div class="log"><p>🤝 <b>Non-aggression pact</b>: pick 1, 2 or 5 years. Neither of you can attack without breaking it. Breaking it costs <b>−5 Happy</b> and everyone finds out.</p><p>😠 <b>Threaten</b>: demand a land next to yours. If they're scared, they hand it over. If not, they might declare war!</p><p>👑 <b>Make them your satellite, vassal or puppet</b> without a war. Works better if your army is much bigger.</p><p>🏳 <b>Become their satellite, vassal or puppet</b> to get protection.</p></div>`],
- ['🎮 Pass and play extras',`<p>When you pick 2 or more players you can turn on:</p><div class="log"><p>⏱ <b>60-second turns</b>. When time runs out your turn ends. Pay <b>500 Gold</b> for 60 more seconds.</p><p>👥 <b>2 teams</b>: Red (players 1, 3, 5, 7) vs Blue (2, 4, 6, 8). Teammates can give each other Gold and Infantry by tapping their land. Leave your team and you become a satellite of the other team, then a vassal, then a puppet.</p><p>🤫 <b>Secret orders</b>: your attacks don't happen right away. After everyone has played, all attacks happen at once, and everyone sees what happened.</p></div>`],
+ ['🎮 Pass and play extras',`<p>When you pick 2 or more players you can turn on:</p><div class="log"><p>⏱ <b>60-second turns</b>. When time runs out your turn ends. Pay <b>500 Gold</b> for 60 more seconds.</p><p>👥 <b>2 teams</b>: Red (players 1, 3, 5, 7) vs Blue (2, 4, 6, 8). Everyone starts at peace: wars only start when someone declares one. Teammates can give each other Gold and Infantry by tapping their land. Leave your team and you become a satellite of the other team, then a vassal, then a puppet.</p><p>🤫 <b>Secret orders</b>: your attacks don't happen right away. After everyone has played, all attacks happen at once, and everyone sees what happened.</p></div>`],
  ['🛰 Space satellites',`<p>Your Drones and missiles can only hit what they can <b>see</b>. Tap another nation's land and launch a <b>space satellite</b> over it (25 Gold). It lights up that nation and the land next to it.</p><p>To bomb or nuke, you need a <b>path of light</b> from your Drone or Missile Silo to the target: your own land, then lit land, all the way there.</p><p>🔌 In a war, tap your own land to <b>switch off</b> enemy satellites watching it (10 Gold). They go dark for 3 turns, so the enemy can't find where to bomb.</p><p>🤖 Computer enemies launch satellites over you too. While one watches, their attacks on you are +3 stronger, so switch it off!</p><p class="note">Complex mode only.</p>`],
  ['🏭 Factories',`<p>Tap your Factory to pick what it makes:</p><div class="log"><p>💰 <b>Money factory</b>: makes Gold every turn (more at higher levels).</p><p>⚔️ <b>War factory</b>: makes free troops every turn. They go to your Reserve.</p></div><p>Tech <b>Better Factories</b> makes both 50% better. Unhappy people make factories work slower.</p>`],
  ['🌊 Sea provinces',`<p>The oceans are split into <b>sea provinces</b> (North Atlantic, Mediterranean Sea, Coral Sea...). Tap the water to see one.</p><div class="log"><p>🚢 <b>Send a Battleship</b> from your Reserve to a sea province next to your coast.</p><p>⛵ <b>Sail</b> your fleet to the next sea province (once a turn). Sail into an enemy fleet to start a <b>sea battle</b>.</p><p>⚔️ <b>Attack the coast</b> from the sea (once a turn). Your fleet's power = 3 per ship.</p><p>🌊 Every sea province you hold gives <b>+1 Gold</b> a turn.</p></div><p class="note">Enemy fleets can shell your coast and attack your ships too!</p>`],
@@ -2564,7 +2558,7 @@ howBtn();
 try{if(!localStorage.getItem('wgHow')&&!localStorage.getItem(SAVEKEY))setTimeout(()=>{if(!$('#ovl').classList.contains('on')&&$('#setup').classList.contains('on'))showHow(0)},600)}catch(e){}
 
 // ================= learning help: tutorial, tips, what's new, NEW dots, ❓ help, hold hints, short guide (v3.35) =================
-const WG_VER=3.38;
+const WG_VER=3.39;
 const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const fresh0=!LS.g('wgHow')&&!LS.g(SAVEKEY);// brand new player on this device
 if(!LS.g('wgFirst'))LS.s('wgFirst',fresh0?String(WG_VER):'3');
@@ -2579,13 +2573,13 @@ if(!LS.g('wgFirst'))LS.s('wgFirst',fresh0?String(WG_VER):'3');
 
 // ---------- 8. shorter How to play: 5 pages with pictures ----------
 const PIC={
- goal:`<svg class="gpic" width="260" height="90" viewBox="0 0 260 90"><circle cx="45" cy="45" r="36" fill="#2a6fb0"/><path d="M22 35q12-14 26-6t14 12-10 14-18 4-12-24zM52 58q10-4 16 4t-8 14-8-18z" fill="#4caf50"/><rect x="95" y="34" width="150" height="22" rx="11" fill="#333"/><rect x="95" y="34" width="84" height="22" rx="11" fill="#e4b548"/><line x1="170" y1="26" x2="170" y2="64" stroke="#fff" stroke-width="3"/><text x="170" y="82" fill="#fff" font-size="12" text-anchor="middle">your goal</text><text x="120" y="50" font-size="13" font-weight="700" fill="#111">You</text></svg>`,
+ goal:`<svg class="gpic" width="260" height="90" viewBox="0 0 260 90"><circle cx="45" cy="45" r="36" fill="#2a6fb0"/><path d="M22 35q12-14 26-6t14 12-10 14-18 4-12-24zM52 58q10-4 16 4t-8 14-8-18z" fill="#4caf50"/><rect x="95" y="34" width="150" height="22" rx="11" fill="#333"/><rect x="95" y="34" width="84" height="22" rx="11" fill="#e4b548"/><text x="170" y="82" fill="#fff" font-size="12" text-anchor="middle">the whole world</text><text x="120" y="50" font-size="13" font-weight="700" fill="#111">You</text></svg>`,
  map:`<svg class="gpic" width="260" height="100" viewBox="0 0 260 100"><path d="M20 20h80l10 30-20 40H25z" fill="#c0392b" stroke="#000" stroke-width="3"/><path d="M100 20h70l15 35-25 35H90l20-40z" fill="#2e86de" stroke="#000" stroke-width="3"/><path d="M170 20h70v70h-80l25-35z" fill="#7f8c8d" stroke="#000" stroke-width="3"/><text x="55" y="58" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">YOU</text><text x="140" y="58" fill="#fff" font-size="12" text-anchor="middle">enemy</text><text x="120" y="92" font-size="26">👆</text></svg>`,
  army:()=>`<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px;font-size:14px"><span style="padding:6px 10px;border:2px solid var(--hot,#e4572e);border-radius:10px">Shop</span>→<span style="display:flex;gap:2px">${tokSvg('inf')}${tokSvg('tank')}</span>→<span style="padding:6px 10px;background:#c0392b;border:2px solid #000;border-radius:10px;color:#fff">your land</span></div>`,
  attack:`<svg class="gpic" width="260" height="100" viewBox="0 0 260 100"><rect x="15" y="25" width="90" height="60" rx="8" fill="#c0392b" stroke="#000" stroke-width="3"/><rect x="155" y="25" width="90" height="60" rx="8" fill="#2e86de" stroke="#000" stroke-width="3"/><text x="60" y="52" fill="#fff" font-size="13" text-anchor="middle">power</text><text x="60" y="74" fill="#fff" font-size="22" font-weight="800" text-anchor="middle">8</text><text x="200" y="52" fill="#fff" font-size="13" text-anchor="middle">defense</text><text x="200" y="74" fill="#fff" font-size="22" font-weight="800" text-anchor="middle">5</text><path d="M110 55h36" stroke="#e4b548" stroke-width="6"/><path d="M146 45l12 10-12 10z" fill="#e4b548"/><text x="130" y="18" fill="#e4b548" font-size="13" font-weight="700" text-anchor="middle">8 &gt; 5 = yours!</text></svg>`,
  turn:`<div style="display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px;font-size:14px"><span style="font-size:26px">💰</span><span>Gold every turn</span><span class="go" style="padding:6px 12px;border-radius:10px;background:var(--go,#3a7);color:#fff">End turn ▸</span></div>`};
 const GUIDE=[
- ['🎯 Win the world',()=>PIC.goal+`<p>You lead a nation. Take enough of the world to reach your <b>goal</b> and you win.</p><p>Pick a map, a nation and a mode: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> or 🔴 <b>Complex</b> (everything).</p>`],
+ ['🎯 Win the world',()=>PIC.goal+`<p>You lead a nation. Take over every other nation (puppets count) and you win.</p><p>Pick a map, a nation and a mode: 🟢 <b>Simple</b> (just war), 🟡 <b>Normal</b> or 🔴 <b>Complex</b> (everything).</p>`],
  ['🗺️ Tap the map',()=>PIC.map+`<p><b>Tap</b> any land. The panel at the bottom shows what you can do there.</p><p>Pinch or use <b>+ / −</b> to zoom. Drag to move.</p>`],
  ['🪖 Get an army',()=>PIC.army()+`<p>Buy troops in the <b>Shop</b>. They wait in your <b>Reserve</b>. <b>Drag</b> them onto your land.</p>`],
  ['⚔️ Attack',()=>PIC.attack+`<p>Tap your land, tap the enemy next to it, press <b>Attack</b>. If your power is bigger than their defense, the land is yours.</p><p>Not at war yet? Declare war in <b>Diplomacy</b>.</p>`],
@@ -2640,7 +2634,8 @@ function tipBtn(){if($('#tipBtn')||!$('#zoom'))return;const b=document.createEle
 tipBtn();
 
 // ---------- 5 + 6. what's new and NEW dots ----------
-const WHATS=[[3.38,['🌍 God mode: control the whole world and watch it fight','✏️ Draw the new border in peace talks','Fixed: the $ in the newspaper and the Secret Agent medal']],
+const WHATS=[[3.39,['No more world % goal: take over every nation to win','Teams start at peace']],
+ [3.38,['🌍 God mode: control the whole world and watch it fight','✏️ Draw the new border in peace talks','Fixed: the $ in the newspaper and the Secret Agent medal']],
  [3.36,['👑 Pick a Great Leader at the start','💰 Money factories are back (minerals are gone)','🃏 Surprise cards with two choices','🎬 Big battles play a short scene','🔥 Comeback army if you lose half your land','Secret goals, the crown and the 10-minute game are gone']],
  [3.35,['💡 button gives you a tip','❓ in menus explains them','Hold any button to see what it does','A shorter How to play']],
  [3.34,['💬 Chat in online games (both players must say yes)']],
