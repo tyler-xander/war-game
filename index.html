@@ -377,7 +377,7 @@ const U={
  ship:{n:'Battleship',s:'Ship',c:8,p:3,f:'M',mob:1,x:'Put it on land by the sea. That land can attack ANY enemy land that touches the sea.'},
  def:{n:'Defender',s:'Defend',c:1,p:2,dp:1,f:'M'},
  city:{n:'City',s:'City',c:10,f:'E',x:'Grows +1 Person every turn. Trade People for cash or use 15 to build a Factory.'},
- factory:{n:'Factory',s:'Factory',c:10,f:'E',x:'Makes 10 Gold a turn. Upgrade for 10 Gold (+2), up to level 5.'},
+ factory:{n:'Factory',s:'Factory',c:10,f:'E',x:'A War factory makes troops, a Mineral factory digs minerals to sell. Upgrade up to level 5.'},
  house:{n:'Recruitment House',s:'Recruit',c:5,f:'E',x:'Turns 30% of positive Happiness into free Infantry each turn.'},
  port:{n:'Port',s:'Port',c:15,f:'E',x:'A factory on the coast. Makes 15 Gold a turn (1.5× a Factory). Costs 15, or 20 People. Coast only.'},
  base:{n:'Military Base',s:'Base',c:10,f:'E',x:'Built in another nation. Station up to 3 troops there and attack from it.'},
@@ -652,7 +652,7 @@ function sheet(){
   h+=u?`<div class="toks">${S.units[i].map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Empty. Drag something here from the tray.</p>';
   h+=`<p class="note">Attack power: <b>${power(i)}</b> · Defense: <b>${guard(i)}</b>${S.focus==='E'?' (units at 70% under Economy)':''}</p>`;
   h+=laborSheetHTML(i);
-  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div><p class="note">Makes ${Math.round((10+2*(lv-1))*(techHas('fact')?1.5:1))} Gold a turn${S.focus==='M'?' (80% under Military)':''}.</p><button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
+  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div>${factoryKindHTML(i,lv)}<button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
  }else{
   const neu=o<0,war=!neu&&isWar(S.me,o),st=S.stale.has(i),al=allies(o,S.me);
   if(neu)h+='<span class="badge">Neutral</span>';else{h+=`<span class="badge" style="border-color:${baseCol(o)}">${esc(nm(o))}</span>`;if(S.master[o]>=0)h+=`<span class="badge">${SUBJ[subjOf(o)].n} of ${esc(nm(S.master[o]))}</span>`;if(blocOf(top(o)))h+=`<span class="badge">${esc(blocOf(top(o)))}</span>`;h+=al?'<span class="badge me">Ally</span>':war?'<span class="badge hot">At war</span>':'<span class="badge">At peace</span>'}
@@ -789,7 +789,7 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 $('#endBtn').onclick=()=>{
  if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
  let g=0,vol=0,pp=0;
- for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=Math.round((10+2*((S.flv[i]||1)-1))*(techHas('fact')?1.5:1));if(k==='port'&&!blkOn(S.me))g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
+ for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')factoryMake(i);if(k==='port'&&!blkOn(S.me))g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
  g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));if(S.disaster&&S.disaster.k==='drought')g=Math.round(g/2);g=depTake(g);const pg=subjTribute();
  let tribute=0;if(S.master[S.me]>=0){const k=SUBJ[subjOf(S.me)];tribute=g-Math.round(g*k.cut);g-=tribute;if(subjOf(S.me)==='puppet')S.happy-=1}
  const cityN=myT().reduce((s,i)=>s+S.units[i].filter(k=>k==='city').length,0);S.people=(S.people||0)+cityN;
@@ -809,7 +809,7 @@ $('#endBtn').onclick=()=>{
  // enemy offensives into your land (they invade with battle plans)
  const foes=shuffle([...S.war].filter(f=>!isHuman(f)&&S.owner.some(o=>o===f)));let offs=0;
  for(const f of foes){if(offs>=(S.turn<2?1:2)||rnd()>.45)continue;const starts=[];for(let i=0;i<N;i++)if(S.owner[i]===f&&T[i].nb.some(mine))starts.push(i);if(!starts.length)continue;
-  const e0=starts[ri(0,starts.length-1)];let a=ri(2,6)+Math.floor(S.turn/3)+Math.round((S.army[top(f)]||0)*.12);const path=[e0];const took=[];let stop=null,cur=e0;
+  const e0=starts[ri(0,starts.length-1)];let a=ri(2,6)+Math.floor(S.turn/3)+Math.round((S.army[top(f)]||0)*.12)+(typeof aiSatBonus==='function'?aiSatBonus(f):0);const path=[e0];const took=[];let stop=null,cur=e0;
   for(let step=0;step<2&&a>0;step++){const nx=T[cur].nb.filter(n=>mine(n)&&!path.includes(n)).sort((x,y)=>guard(x)-guard(y))[0];if(nx==null)break;path.push(nx);const d=guard(nx),sz=sizeOf(nx);
    if(a>d&&(nx!==capital()||a>d+3)){S.owner[nx]=f;S.units[nx]=[];S.flips[nx]++;S.def[nx]=Math.max(1,a-d);S.happy-=1;took.push(T[nx].n);a-=d;cur=nx}
    else{S.happy+=MOD[sz].V+1;const j=S.units[nx].findIndex(k=>U[k].mob||k==='def');if(j>=0&&rnd()<.5)S.units[nx].splice(j,1);stop=T[nx].n;break}}
@@ -1006,7 +1006,7 @@ window.__wg=()=>({S,T,NAT,sources,select,drop});
 const MODES={
  simple:{n:'🟢 Simple',t:'Just war: buy troops, attack, make factories, alliances and peace. No weather, no People, no buildings in other nations, no spies, trade, technology or blockades.',f:[]},
  normal:{n:'🟡 Normal',t:'Adds seasons and weather, Cities and People, Ports with trade routes, technology, questions from your people, rebellions and news crises.',f:['weather','people','trade','tech','petition','collapse']},
- complex:{n:'🔴 Complex',t:'Everything! Also disasters, buildings in other nations and dependence, spies, blockades and invading from your cities.',f:['weather','disaster','people','abroad','spy','trade','tech','blk','petition','collapse','sat']}};
+ complex:{n:'🔴 Complex',t:'Everything! Also disasters, buildings in other nations and dependence, blockades and invading from your cities.',f:['weather','disaster','people','abroad','trade','tech','blk','petition','collapse','sat']}};
 const feat=k=>{const m=(S&&S.mode)||'complex';return MODES[m].f.includes(k)};
 const ORD=()=>ORDER.filter(k=>k!=='city'||feat('people'));
 let modeCb=null;
@@ -1346,7 +1346,7 @@ function routeLines(){mechInit();const rs=routesOf(S.me);if(!rs.length)return ''
 
 // ---------- spies ----------
 const myCityIn=o=>S.abroad&&S.abroad.some(e=>e.o===S.me&&e.k==='city'&&S.owner[e.t]===o);
-function spyHTML(i){if(!feat('spy'))return '';const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o))return '';const p=S.people||0;
+function spyHTML(i){return '';const o=S.owner[i];if(o<0||o===S.me||!myCityIn(o))return '';const p=S.people||0;
  let h=`<div class="sub">🕵 Spies in ${esc(nm(o))}</div><p class="note">Your City here can train a spy for ${SPY_PEOPLE} People. Each spy does one job. If they get caught (1 in 4), you lose ${SPY_HAPPY} Happy.</p>`;
  if(tried('spy'+o))return h+`<p class="note">You already sent a spy here this turn. Try again next turn.</p>`;
  const dis=p<SPY_PEOPLE?'disabled':'';
@@ -1394,22 +1394,23 @@ const blkInit=()=>{if(S)S.blk=S.blk||[]};
 const blkBy=(a,b)=>{blkInit();return S.blk.some(x=>x.by===a&&x.on===b)};
 const blkOn=c=>{blkInit();return S.blk.some(x=>x.on===c)};
 const blkMine=()=>{blkInit();return S.blk.filter(x=>x.by===S.me)};
-function blkHTML(i){if(!feat('blk'))return '';blkInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co||!isWar(S.me,o))return '';const sh=myShips(S.me),used=blkMine().length;
+function blkHTML(i){if(!feat('blk'))return '';blkInit();const o=S.owner[i];if(o<0||o===S.me||!T[i].co||allies(o,S.me))return '';const atW=isWar(S.me,o);const sh=myShips(S.me),used=blkMine().length;
  let h=`<div class="sub">🚢 Blockade ${esc(nm(o))}</div>`;
  if(blkBy(S.me,o))return h+`<p class="note">Your ships are blockading ${esc(nm(o))}: their Ports and trade routes make nothing, their coast gets 1 weaker every turn, and you grab ${BLK_GOLD} Gold of their cargo.</p><button data-unblk="${o}" style="width:100%;margin-bottom:10px">Stop the blockade</button>`;
- h+=`<p class="note">Park your ships off their coast. Their Ports and trade routes stop, every coast land they have loses 1 defense each turn, and you grab ${BLK_GOLD} Gold a turn. Each blockade needs 1 Battleship on your map. Peace ends it.</p>`;
+ h+=`<p class="note">Park your ships off their coast. Their Ports and trade routes stop and they can't sell minerals.${atW?` Their coast loses 1 defense each turn and you grab ${BLK_GOLD} Gold a turn.`:' You stay at peace.'} It costs you <b>${atW?3:5} Happy every turn</b>${atW?'':' (blockading a nation you are not at war with makes your people angry)'}. Each blockade needs 1 Battleship.</p>`;
  if(sh<=used)return h+`<p class="note">${sh?'All your Battleships are busy. Buy another one.':'You need a Battleship on your land first (Shop, 8).'}</p>`;
  return h+`<button class="red" data-blk="${o}" style="width:100%;margin-bottom:10px">🚢 Start a blockade (${sh-used} ship${sh-used>1?'s':''} free)</button>`}
 function blkTurn(ev){blkInit();
  // my blockades
  let ships=myShips(S.me);
  S.blk=S.blk.filter(x=>{if(x.by!==S.me)return true;
-  if(!S.owner.includes(x.on)||!isWar(S.me,x.on)){ev.push(`🚢 Your blockade of ${nm(x.on)} is over.`);return false}
+  if(!S.owner.includes(x.on)||allies(x.on,S.me)){ev.push(`🚢 Your blockade of ${nm(x.on)} is over.`);return false}const atW=isWar(S.me,x.on);S.happy-=atW?3:5;
   if(ships<=0){ev.push(`🚢 You have no free Battleship, so your blockade of ${nm(x.on)} ended.`);return false}ships--;
   const coast=S.owner.map((o,i)=>o===x.on&&T[i].co?i:-1).filter(i=>i>=0);
   if(coast.some(i=>wxOf(i)==='storm')){ev.push(`⛈️ A sea storm pushed your ships back from ${nm(x.on)} this turn.`);return true}
+  if(!atW){ev.push(`🚢 Your blockade of ${nm(x.on)} keeps their trade stopped (−5 Happy).`);return true}
   if(!isHuman(x.on))for(const i of coast)S.def[i]=Math.max(1,S.def[i]-1);
-  S.gold+=BLK_GOLD;ev.push(`🚢 Your blockade of ${nm(x.on)}: their coast is weaker and you grabbed ${BLK_GOLD} Gold.`);return true});
+  S.gold+=BLK_GOLD;ev.push(`🚢 Your blockade of ${nm(x.on)}: their coast is weaker and you grabbed ${BLK_GOLD} Gold (−3 Happy).`);return true});
  // computer enemies blockading me
  S.blk=S.blk.filter(x=>{if(x.on!==S.me||isHuman(x.by))return true;
   if(!S.owner.includes(x.by)||!isWar(S.me,x.by)||--x.left<=0){ev.push(`🚢 ${nm(x.by)}'s blockade of your coast is over.`);return false}
@@ -1421,7 +1422,7 @@ function blkTurn(ev){blkInit();
 function blkLines(){blkInit();const mine=blkMine(),on=S.blk.filter(x=>x.on===S.me);if(!mine.length&&!on.length)return '';
  return `<div class="sub">🚢 Blockades</div><div class="log">${mine.map(x=>`<p>You are blockading <b>${esc(nm(x.on))}</b> <button data-unblk="${x.on}" style="padding:2px 8px">Stop</button></p>`).join('')}${on.map(x=>`<p><b>${esc(nm(x.by))}</b> is blockading you${x.left?` (${x.left} more turn${x.left>1?'s':''})`:''}.</p>`).join('')}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
- if(d.blk!=null){e.stopPropagation();blkInit();const o=+d.blk;if(!isWar(S.me,o)||blkBy(S.me,o)||myShips(S.me)<=blkMine().length)return;S.blk.push({by:S.me,on:o});S.acted=true;news(`🚢 You started a blockade of ${nm(o)}.`);note(o,`${nm(S.me)} is blockading your coast! Your Ports and trade routes make nothing until the war ends.`);accMedal('blk');sheet();paint();return}
+ if(d.blk!=null){e.stopPropagation();blkInit();const o=+d.blk;if(allies(o,S.me)||blkBy(S.me,o)||myShips(S.me)<=blkMine().length)return;S.blk.push({by:S.me,on:o});S.acted=true;news(`🚢 You started a blockade of ${nm(o)}.`);note(o,`${nm(S.me)} is blockading your coast! Your Ports and trade routes make nothing and you can't sell minerals.`);accMedal('blk');sheet();paint();return}
  if(d.unblk!=null){e.stopPropagation();blkInit();const o=+d.unblk;S.blk=S.blk.filter(x=>!(x.by===S.me&&x.on===o));news(`🚢 You stopped your blockade of ${nm(o)}.`);if(b.closest('#sheet'))sheet();else b.closest('p').remove();return}
 },true);
 
@@ -2107,7 +2108,7 @@ const _bombSat=bomb;bomb=function(t){if(satOn()&&!planesNear(t).n){toast('No sat
 function satHTML(i){if(!satOn())return '';const o=S.owner[i];let h='';S.sats=S.sats||[];const over=S.sats.filter(x=>satCover(x).has(i));
  const mineOver=over.filter(x=>x.o===S.me),foes=over.filter(x=>x.o!==S.me&&isWar(S.me,x.o));
  if(o===S.me){if(!foes.length)return over.length?`<p class="note">🛰 ${over.length} space satellite${over.length>1?'s':''} of other nations can see here.</p>`:'';
-  const live=foes.filter(satLive);return `<div class="sub">🛰 Enemy space satellites</div><p class="note">${foes.length} enemy satellite${foes.length>1?'s are':' is'} watching here (${foes.map(x=>esc(nm(x.o))).join(', ')}). ${live.length?'They can show their drones and missiles where to hit.':'All switched off right now.'}</p>${live.length?`<button data-jam="${i}" ${S.gold+S.usd<JAM_COST?'disabled':''} style="width:100%;margin-bottom:10px">🔌 Switch them off for ${JAM_TURNS} turns (${JAM_COST} Gold)</button>`:''}`}
+  const live=foes.filter(satLive);return `<div class="sub">🛰 Enemy space satellites</div><p class="note">${foes.length} enemy satellite${foes.length>1?'s are':' is'} watching here (${foes.map(x=>esc(nm(x.o))).join(', ')}). ${live.length?'They show the enemy where to bomb and make computer attacks on you +3 stronger.':'All switched off right now.'}</p>${live.length?`<button data-jam="${i}" ${S.gold+S.usd<JAM_COST?'disabled':''} style="width:100%;margin-bottom:10px">🔌 Switch them off for ${JAM_TURNS} turns (${JAM_COST} Gold)</button>`:''}`}
  if(o<0)return '';const n=o;const have=S.sats.find(x=>x.o===S.me&&x.n===n);
  h+=`<div class="sub">🛰 Space satellite</div>`;
  if(have)h+=`<p class="note">Your space satellite is over ${esc(nm(n))}${satLive(have)?', lighting up its land and the land next to it.':` but it is <b>switched off</b> by the enemy until ${(S.year+(have.jam-S.turn)/2).toFixed(1)}.`}</p>`;
@@ -2123,6 +2124,44 @@ function satDraw(){const vp=$('#vp');if(!vp)return;let g=document.getElementById
  if(!satOn()){g.innerHTML='';return}const r=typeof fxR==='function'?fxR():2;
  g.innerHTML=(S.sats||[]).filter(x=>x.o===S.me).map(x=>{let t=NAT[x.n].cap;if(S.owner[t]!==x.n)t=S.owner.indexOf(x.n);if(t<0)return '';const live=satLive(x);return `<circle cx="${T[t].x}" cy="${T[t].y}" r="${r*5}" fill="${live?'#fde68a':'#888'}" opacity=".18"/><text x="${T[t].x}" y="${T[t].y-r*1.5}" font-size="${r*3}" text-anchor="middle" opacity="${live?1:.5}">🛰${live?'':'🔌'}</text>`}).join('')}
 const _refreshSat=refresh;refresh=function(){const r=_refreshSat.apply(this,arguments);try{satDraw()}catch(e){}return r};
+// computer enemies launch space satellites over you: their attacks on you get +3 while one is watching
+const AI_SAT_BONUS=3;
+function aiSatBonus(f){if(!satOn())return 0;return (S.sats||[]).some(x=>x.o===top(f)&&x.n===S.me&&satLive(x))?AI_SAT_BONUS:0}
+function aiSatTurn(ev){if(!satOn())return;S.sats=S.sats||[];S.sats=S.sats.filter(x=>isHuman(x.o)||(S.owner.includes(x.o)&&(x.n!==S.me||isWar(S.me,x.o))));
+ const foes=[...S.war].filter(c=>!isHuman(c)&&S.master[c]<0&&S.owner.filter(o=>o===c).length>=5&&!S.sats.some(x=>x.o===c&&x.n===S.me));
+ if(foes.length&&rnd()<.15){const c=foes[ri(0,foes.length-1)];S.sats.push({o:c,n:S.me,jam:0});ev.push(`🛰 ${nm(c)} launched a space satellite over you! Their attacks on you are stronger (+${AI_SAT_BONUS}) while it watches. Tap your land to switch it off.`)}}
+const _collapseSat=collapseTurn;collapseTurn=function(ev){_collapseSat(ev);try{aiSatTurn(ev)}catch(e){}};
+
+// ================= war / mineral factories + selling minerals (v3.30) =================
+PF.push('minerals','minTry');
+const MIN_PCT=[1,.9,.8,.7,.6,.5,.4,.3,.2,.1,.05];// asking 1..11 Gold each
+const fkOf=i=>(S.fk&&S.fk[i])||'min';
+const minMake=lv=>Math.round((2+lv)*(techHas('fact')?1.5:1));
+const warMake=lv=>Math.round((lv+1)*(techHas('fact')?1.5:1));
+let facRep=null;
+function factoryMake(i){const lv=S.flv[i]||1;facRep=facRep||{m:0,w:[]};if(fkOf(i)==='war'){const b=biggest(warMake(lv));for(const k of b)S.reserve[k]=(S.reserve[k]||0)+1;facRep.w.push(...b)}else{const m=minMake(lv);S.minerals=(S.minerals||0)+m;facRep.m+=m}}
+function factoryKindHTML(i,lv){const k=fkOf(i);return `<div class="chips" style="margin:4px 0 6px"><button data-fk="war" class="${k==='war'?'sel':''}">⚔️ War factory</button><button data-fk="min" class="${k==='min'?'sel':''}">⛏ Mineral factory</button></div><p class="note">${k==='war'?`Makes ${warMake(lv)} power of free troops a turn (they go to your Reserve).`:`Digs ${minMake(lv)} minerals a turn. Sell them in the Shop.`}</p>`}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(!b||!S)return;e.stopPropagation();S.fk=S.fk||{};S.fk[S.sel]=b.dataset.fk;sheet()},true);
+// report in the end-turn summary
+const _collapseE=collapseTurn;collapseTurn=function(ev){_collapseE(ev);if(facRep){if(facRep.m)ev.push(`⛏ Your Mineral factories dug ${facRep.m} minerals (you have ${S.minerals}). Sell them in the Shop.`);if(facRep.w.length)ev.push(`⚔️ Your War factories made ${facRep.w.length} unit${facRep.w.length>1?'s':''} for your Reserve.`)}facRep=null};
+// selling
+let minAsk=5,minN=1;
+function buyers(){return [...new Set(S.owner)].filter(o=>o>=0&&o!==S.me&&!isWar(S.me,o)&&!blkOn(o))}
+function mineralHTML(msg){const have=S.minerals||0;const tries=S.minTry&&S.minTry.t===S.turn?S.minTry.n:0;const left=3-tries;minN=Math.max(1,Math.min(minN,have||1));
+ let h=`<div class="sub">⛏ Sell minerals</div><p>You have <b>${have}</b> mineral${have===1?'':'s'}.</p>`;if(msg)h+=`<p id="minMsg">${esc(msg)}</p>`;
+ if(blkOn(S.me))return h+`<p class="note" style="color:#ffb3a3">🚢 You're blockaded! No ship can carry your minerals, so nobody can buy them.</p>`;
+ if(!have)return h+`<p class="note">Make a Mineral factory (tap a Factory on your land) to dig some.</p>`;
+ if(left<=0)return h+`<p class="note">You've made 3 offers this turn. Try again next turn.</p>`;
+ return h+`<label class="note" for="minAsk">Price per mineral: <b>${minAsk} Gold</b> · chance they buy: <b>${Math.round(MIN_PCT[minAsk-1]*100)}%</b></label><input id="minAsk" type="range" min="1" max="11" value="${minAsk}" style="width:100%">
+ <label class="note" for="minN">How many: <b>${minN}</b> (you'd get ${minN*minAsk} Gold)</label><input id="minN" type="range" min="1" max="${have}" value="${minN}" style="width:100%"><button class="go" data-minsell style="width:100%;margin:6px 0 12px">Offer ${minN} for ${minN*minAsk} Gold (${left} tr${left>1?'ies':'y'} left)</button>`}
+function minSell(){const have=S.minerals||0;if(!have||blkOn(S.me))return;S.minTry=S.minTry&&S.minTry.t===S.turn?S.minTry:{t:S.turn,n:0};if(S.minTry.n>=3)return;S.minTry.n++;
+ const bs=buyers();if(!bs.length)return mineralRedraw('No nation at peace can buy right now.');const who=bs[ri(0,bs.length-1)],n=Math.min(minN,have),g=n*minAsk;
+ if(rnd()<MIN_PCT[minAsk-1]){S.minerals-=n;S.gold+=g;news(`⛏ You sold ${n} mineral${n>1?'s':''} to ${nm(who)} for ${g} Gold.`);refresh();mineralRedraw(`✅ ${nm(who)} bought ${n} mineral${n>1?'s':''} for ${g} Gold!`)}
+ else mineralRedraw(`❌ ${nm(who)} said ${minAsk} Gold each is too much. Try a lower price.`)}
+function mineralRedraw(msg){const el=$('#minBox');if(el)el.innerHTML=mineralHTML(msg)}
+const _shopHTML=shopHTML;shopHTML=function(msg){return _shopHTML(msg).replace('<div class="shopg">',`<div id="minBox">${mineralHTML()}</div><div class="shopg">`)};
+$('#ovl').addEventListener('input',e=>{if(e.target.id==='minAsk'){minAsk=+e.target.value;mineralRedraw()}else if(e.target.id==='minN'){minN=+e.target.value;mineralRedraw()}});
+$('#ovl').addEventListener('click',e=>{const b=e.target.closest('[data-minsell]');if(!b||!S)return;e.stopPropagation();minSell()},true);
 
 // ================= v3.6: online rooms (computers connect to each other with PeerJS; no game server) =================
 // Players only show as their country. No names and no chat, so nothing personal is shared.
@@ -2238,13 +2277,13 @@ const HOW=[
  ['🤝 Diplomacy',`<p>Press <b>Diplomacy</b> to see your wars, hold <b>🕊 Peace talks</b> (offer or ask for Gold and land to end a war), join or start an alliance, and see your puppets.</p><p>Beat a nation and take its capital to make it your <b>satellite</b>, <b>vassal</b> or <b>puppet</b>. They fight on your side.</p><p>If you are losing badly, you can <b>surrender</b> and become someone else's subject instead of losing everything.</p><p class="note">If someone says no, you can try again next turn.</p>`],
  ['🌍 Buildings in other nations',`<p>Tap another nation's land to build there: <b>Factory</b>, <b>City</b>, <b>Propaganda Post</b> or <b>Military Base</b>. They have to say yes.</p><p>Every building makes them <b>7% more dependent</b> on you each turn:</p><div class="log"><p>20% They make fewer deals with others</p><p>30% They pay you 10% of their money</p><p>50% They become your satellite</p><p>70% They pay for your petitions</p><p>90% They become your puppet</p><p>100% They give you all their money and get half your flag</p></div><p class="note">A City abroad lets you invade from inside and train spies.</p>`],
  ['⚓ Trade routes',`<p>Build a <b>Port</b> (Shop, 15, by the sea). Tap another nation's coast land and press <b>Ask for a trade route</b>.</p><p>If they say yes, <b>you both get 3 Gold every turn</b>.</p><p>Each Port runs one route. A <b>sea storm</b> stops it for a turn, and <b>war</b> ends it.</p>`],
- ['🕵 Spies',`<p>You need a <b>City in their nation</b>. Tap their land, then send a spy for <b>5 People</b>:</p><div class="log"><p>👀 Peek at their army</p><p>💰 Steal Gold</p><p>🏭 Make them 7% more dependent</p></div><p>One spy per nation each turn. There's a <b>1 in 4</b> chance the spy gets caught (−7 Happy).</p>`],
  ['🔬 Technology',`<p>At the bottom of the Shop. Pay once, and it's ready in <b>2 turns</b>. One at a time.</p><div class="log"><p>❄️ <b>Snow gear</b> (20): winter doesn't hurt your attacks</p><p>🏭 <b>Better Factories</b> (25): +50% Gold from Factories and Ports</p><p>⛈️ <b>Storm ships</b> (20): Battleships attack in storms</p></div>`],
- ['🚢 Blockades',`<p>At war with a nation by the sea? Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
+ ['🚢 Blockades',`<p>You can blockade <b>any</b> nation by the sea, even one you're not at war with (like Britain blockading Norway). It costs you <b>3 Happy a turn</b> if you're at war with them and <b>5 Happy a turn</b> if you're not. Blockaded nations can't trade or sell minerals. Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
  ['👥 Pass and play',`<p>Play with up to <b>8 people on one device</b>. Tap how many players at the start, type each name, and everyone picks a nation.</p><p>When you end your turn, a <b>pass the device</b> screen hides the game until the next player taps their name. Then they see what they lost or won since their last turn and who is winning.</p><p class="note">The world moves on after everyone has played.</p>`],
  ['🤝 Pacts, threats and deals',`<p>Tap another nation's land (when you're at peace) to:</p><div class="log"><p>🤝 <b>Non-aggression pact</b>: pick 1, 2 or 5 years. Neither of you can attack without breaking it. Breaking it costs <b>−5 Happy</b> and everyone finds out.</p><p>😠 <b>Threaten</b>: demand a land next to yours. If they're scared, they hand it over. If not, they might declare war!</p><p>👑 <b>Make them your satellite, vassal or puppet</b> without a war. Works better if your army is much bigger.</p><p>🏳 <b>Become their satellite, vassal or puppet</b> to get protection.</p></div><p>👑 <b>The crown</b> goes to the biggest nation (the biggest player in pass and play). Taking its land gives <b>+10 Gold</b>.</p><p>🎯 <b>Secret goal</b>: everyone gets a hidden mission. Finish it for +50 Gold and +5 Happy. See yours in News.</p>`],
  ['🎮 Pass and play extras',`<p>When you pick 2 or more players you can turn on:</p><div class="log"><p>⏱ <b>60-second turns</b>. When time runs out your turn ends. Pay <b>500 Gold</b> for 60 more seconds.</p><p>👥 <b>2 teams</b>: Red (players 1, 3, 5, 7) vs Blue (2, 4, 6, 8). Teammates can give each other Gold and Infantry by tapping their land. Leave your team and you become a satellite of the other team, then a vassal, then a puppet.</p><p>🤫 <b>Secret orders</b>: your attacks don't happen right away. After everyone has played, all attacks happen at once, and everyone sees what happened.</p></div>`],
- ['🛰 Space satellites',`<p>Your Drones and missiles can only hit what they can <b>see</b>. Tap another nation's land and launch a <b>space satellite</b> over it (25 Gold). It lights up that nation and the land next to it.</p><p>To bomb or nuke, you need a <b>path of light</b> from your Drone or Missile Silo to the target: your own land, then lit land, all the way there.</p><p>🔌 In a war, tap your own land to <b>switch off</b> enemy satellites watching it (10 Gold). They go dark for 3 turns, so the enemy can't find where to bomb.</p><p class="note">Complex mode only.</p>`],
+ ['🛰 Space satellites',`<p>Your Drones and missiles can only hit what they can <b>see</b>. Tap another nation's land and launch a <b>space satellite</b> over it (25 Gold). It lights up that nation and the land next to it.</p><p>To bomb or nuke, you need a <b>path of light</b> from your Drone or Missile Silo to the target: your own land, then lit land, all the way there.</p><p>🔌 In a war, tap your own land to <b>switch off</b> enemy satellites watching it (10 Gold). They go dark for 3 turns, so the enemy can't find where to bomb.</p><p>🤖 Computer enemies launch satellites over you too. While one watches, their attacks on you are +3 stronger, so switch it off!</p><p class="note">Complex mode only.</p>`],
+ ['🏭 Factories and minerals',`<p>Tap your Factory to pick what it makes:</p><div class="log"><p>⚔️ <b>War factory</b>: makes free troops every turn (more at higher levels).</p><p>⛏ <b>Mineral factory</b>: digs minerals every turn (2 + its level).</p></div><p>Factories don't make Gold any more. Sell minerals in the <b>Shop</b>: pick a price for each mineral. Ask a fair price and a nation buys; ask too much and they say no:</p><p class="note">1 Gold: 100% yes · 2: 90% · 3: 80% · 4: 70% · 5: 60% · 6: 50% · 7: 40% · 8: 30% · 9: 20% · 10: 10% · 11: 5%. You get 3 tries a turn.</p><p>🚢 If someone blockades you, nobody can buy your minerals!</p>`],
  ['🔥 Rebellions and crises',`<p><b>Big empires can fall apart!</b> If you hold lots of conquered land (6 or more) and your Happiness drops below 0, regions can <b>rebel</b> and split off as a new country at war with you.</p><p>📰 <b>News crises:</b> sometimes a neighbour draws a red line: give back land, pull out troops or pay, or it's war. You can:</p><div class="log"><p>😤 <b>Stand firm</b>: bluff. A strong army makes them more likely to back down.</p><p>🤝 <b>Call your alliance</b>: 75% they back down. If not, your allies fight with you.</p><p>🏳 <b>Back down</b>: no war, but −3 Happy.</p></div><p class="note">Normal and Complex modes only.</p>`],
  ['🌦️ Weather',`<p>Turns switch between ☀️ <b>summer</b> and ❄️ <b>winter</b>. In winter, attacks into cold northern land are weaker. Canada is the hardest to invade!</p><div class="log"><p>🌧️ Mud: tanks fight at half power</p><p>🌨️ Snow: no paratroopers</p><p>⛈️ Sea storm: no battleships</p><p>🔥 Heat: attacks 20% weaker</p></div><p>Press 🌦️ for the forecast. Watch out for hurricanes, droughts and floods!</p>`],
  ['👤 Players and friends',`<p>On the start screen press <b>Make a player</b>: pick a pretend name, design a flag and choose your land color. Players last until you close the game.</p><p>Earn points to rank up: Private → Sergeant → Captain → General → Emperor. Win <b>medals</b> too!</p><p>👥 <b>Players</b> lets 2 to 4 people take turns on one device. 🌐 <b>Play online with friends</b> makes a room your friends join with a code.</p><p class="note">Your game saves by itself. Press Continue to keep playing.</p>`]];
