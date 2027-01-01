@@ -829,9 +829,7 @@ $('#endBtn').onclick=()=>{
  checkHappy();refresh();if(S.sel!=null)sheet();drawTray();
  if(S.mp&&!myT().length){mpOut(ev);return}
  if(!myT().length&&!S.over){if(offerMayor())return;S.over=true;showModal(`<h2>Defeated</h2><p>You lost your last territory.</p><button class="go" data-new style="width:100%">New game</button>`);return}
- if(!S.over)showModal(`<h2>${S.year.toFixed(1)}</h2><p class="note">Six months pass.</p>
-  <p>Gold ${before.g} → <b>${S.gold}</b> · $ ${fm(before.u)} → <b>${fm(S.usd)}</b> · People ${before.p} → <b>${S.people||0}</b> · Infantry ${before.i} → <b>${S.reserve.inf}</b> · Happy ${before.h} → <b>${S.happy}</b></p>
-  ${newFlagsHTML()}<div class="log">${ev.length?ev.map(t=>`<p>${esc(t)}</p>`).join(''):'<p>A quiet six months.</p>'}</div>
+ if(!S.over)showModal(`${newsReport(ev,before)}${newFlagsHTML()}
   ${S.mp?`<button class="go" data-mppass style="width:100%;margin-top:12px">Pass to ${esc(mpNextName())}</button>`:`<button class="go" data-close data-after="1" style="width:100%;margin-top:12px">Back to the map</button>`}`);
  checkGoal();saveGame();
 };
@@ -2162,6 +2160,42 @@ function mineralRedraw(msg){const el=$('#minBox');if(el)el.innerHTML=mineralHTML
 const _shopHTML=shopHTML;shopHTML=function(msg){return _shopHTML(msg).replace('<div class="shopg">',`<div id="minBox">${mineralHTML()}</div><div class="shopg">`)};
 $('#ovl').addEventListener('input',e=>{if(e.target.id==='minAsk'){minAsk=+e.target.value;mineralRedraw()}else if(e.target.id==='minN'){minN=+e.target.value;mineralRedraw()}});
 $('#ovl').addEventListener('click',e=>{const b=e.target.closest('[data-minsell]');if(!b||!S)return;e.stopPropagation();minSell()},true);
+
+// ================= end-of-turn NEWS REPORT (v3.31) =================
+const PAPER={ww1:'The Daily Dispatch',ww2:'The War Herald',cold:'The Cold War Bulletin',world:'Global News Network',real:'Global News Network'};
+const clean=t=>t.replace(/^[^\wA-Z"]+/u,'').trim();
+function report(t){let m;t=clean(t).replace(/^[A-Z][\w .'-]+ War( I+)?: /,'');
+ if((m=t.match(/^(.+?) \(\d+\) beat (.+?) \(\d+\) and took (.+?)\.$/)))return `${m[1]} troops storm ${m[3]}, taking it from ${m[2]}.`;
+ if((m=t.match(/^(.+?) \(\d+\) held (.+?) against (.+?) \(\d+\)\.$/)))return `${m[3]} attacks ${m[2]}, but ${m[1]} holds the line.`;
+ if((m=t.match(/^(.+?) and (.+?) made peace\.?$/)))return `Peace deal: ${m[1]} and ${m[2]} lay down their weapons.`;
+ if((m=t.match(/^New war: (.+?) declared war on (.+?)!$/)))return `Breaking: ${m[1]} declares war on ${m[2]}.`;
+ if((m=t.match(/^(.+?) annexed (.+)$/)))return `Empires grow: ${t}`;
+ return t}
+function headOf(t){let m;
+ if(/REBELLION/.test(t))return ['🔥 REBELS TEAR EMPIRE APART','Regions break away as the people turn on their rulers'];
+ if((m=t.match(/(.+?) declared war on you/)))return [`WAR! ${clean(m[1]).toUpperCase()} ATTACKS US`,'Our nation is under threat'];
+ if((m=t.match(/New war: (.+?) declared war on (.+?)!/)))return [`WAR BREAKS OUT: ${m[1].toUpperCase()} VS ${m[2].toUpperCase()}`,'Troops march as a new conflict begins'];
+ if((m=t.match(/launched a space satellite over you/)))return ['🛰 ENEMY EYE IN THE SKY','A spy satellite is watching our land'];
+ if((m=t.match(/blockad/i)))return ['🚢 BLOCKADE AT SEA','Warships cut off the trade routes'];
+ if((m=t.match(/(.+?) \(\d+\) beat (.+?) \(\d+\) and took (.+?)\./)))return [`${clean(m[1]).replace(/^.*?: /,'').toUpperCase()} SEIZES ${m[3].toUpperCase()}`,`${m[2]} loses ground in heavy fighting`];
+ if((m=t.match(/🕊 (.+?) and (.+?) made peace/)))return [`PEACE! ${m[1].toUpperCase()} AND ${m[2].toUpperCase()} END THE WAR`,'Guns fall silent'];
+ if(/^History:/.test(t))return ['📜 '+clean(t.replace('History:','')).toUpperCase().slice(0,70),'A day for the history books'];
+ if(/SECRET GOAL/.test(t))return ['🎯 MISSION ACCOMPLISHED','Secret plan revealed'];
+ return null}
+function newsReport(ev,b){const paper=PAPER[TH.key]||'Global News Network';const all=ev.slice();let head=null,hi=-1;
+ const pri=[/REBELLION/,/declared war on you/,/New war:/,/space satellite over you/,/blockad/i,/beat .* and took/,/made peace/,/^History:/,/SECRET GOAL/];
+ for(const r of pri){const k=all.findIndex(t=>r.test(t));if(k>=0){head=headOf(all[k]);hi=k;if(head)break}}
+ if(!head)head=all.length?['A BUSY SIX MONTHS',clean(all[0]).slice(0,90)]:['ALL QUIET ON EVERY FRONT','Nothing shakes the world this season'];
+ const lead=hi>=0?all.splice(hi,1)[0]:null;
+ const home=[],world=[];for(const t of all)(/\b(you|your|You|Your)\b/.test(t)?home:world).push(t);
+ const tk=(n,a,z)=>{const d=z-a;return `<span style="white-space:nowrap">${n} <b>${typeof z==='number'&&z>=1e4?fm(z):z}</b> <span style="color:${d>0?'#16a34a':d<0?'#dc2626':'#888'}">${d>0?'▲':d<0?'▼':'•'}${d?Math.abs(Math.round(d*10)/10):''}</span></span>`};
+ const sec=(t,L)=>L.length?`<div style="font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;border-bottom:2px solid currentColor;margin:12px 0 4px;opacity:.85">${t}</div>${L.map(x=>`<p style="margin:5px 0;font-family:Georgia,serif;font-size:14px;line-height:1.35">▪ ${esc(report(x))}</p>`).join('')}`:'';
+ return `<div style="background:#f6f1e3;color:#1c1a17;border-radius:10px;padding:12px 14px;margin:-4px -4px 0;box-shadow:inset 0 0 0 1px #d8cfb6">
+ <div style="text-align:center;border-bottom:3px double #1c1a17;padding-bottom:6px"><div style="font:900 26px Georgia,serif;letter-spacing:.02em">${esc(paper)}</div><div style="display:flex;justify-content:space-between;font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;margin-top:4px"><span>Year ${S.year.toFixed(1)}</span><span>${esc(TH.label)}</span><span>Turn ${S.turn}</span></div></div>
+ <h2 style="font:900 24px/1.1 Georgia,serif;margin:10px 0 4px;text-transform:uppercase;color:#1c1a17">${esc(head[0])}</h2><p style="font:italic 15px Georgia,serif;margin:0 0 6px;color:#4a443a">${esc(head[1])}</p>
+ ${lead?`<p style="font-family:Georgia,serif;font-size:15px;line-height:1.4;margin:6px 0"><b>${esc(paper.split(' ').pop().toUpperCase())} —</b> ${esc(report(lead))}</p>`:''}
+ ${sec('At home',home)}${sec('Around the world',world)}
+ <div style="font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;border-bottom:2px solid currentColor;margin:12px 0 4px;opacity:.85">Markets</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font:13px Inter">${tk('Gold',b.g,S.gold)}${tk('$',b.u,S.usd)}${tk('People',b.p,S.people||0)}${tk('Infantry',b.i,S.reserve.inf||0)}${tk('Happy',b.h,S.happy)}${S.minerals?`<span>Minerals <b>${S.minerals}</b></span>`:''}</div></div>`}
 
 // ================= v3.6: online rooms (computers connect to each other with PeerJS; no game server) =================
 // Players only show as their country. No names and no chat, so nothing personal is shared.
