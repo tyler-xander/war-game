@@ -626,7 +626,7 @@ function refresh(){
  try{accTick()}catch(e){}
  {const w=$('#wxBtn');if(w)w.style.display=feat('weather')?'':'none'}
  $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+timerTag()+'</small>';
- $('#sGold').textContent=S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
+ $('#sGold').textContent=S.gold>=1e6?(S.gold>=1e9?(S.gold/1e9).toFixed(S.gold>=1e10?0:1)+'B':(S.gold/1e6).toFixed(S.gold>=1e7?0:1)+'M'):S.gold>=1e5?Math.floor(S.gold/1e3)+'k':S.gold;$('#sUsd').textContent=fm(S.usd);$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
  $('#focusBtn').textContent=S.focus==='M'?'Military':'Economy';
  const pct=goalPct();$('#goalFill').style.width=Math.min(100,pct)+'%';$('#goalMark').style.left=S.goal+'%';
@@ -945,7 +945,7 @@ $('#warBtn').onclick=()=>{if(S&&!S.over)diplo()};
 function showModal(h){$('#modal').innerHTML=h;$('#ovl').classList.add('on');$('#modal').scrollTop=0;const b=$('#modal button');b&&b.focus()}
 function closeModal(after){$('#ovl').classList.remove('on');if(after)setTimeout(afterModal,30)}
 function toast(t,m){showModal(`<h2>${esc(t)}</h2><p style="white-space:pre-line">${esc(m)}</p><button class="go" data-close style="width:100%">OK</button>`)}
-function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}
+function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${S.gold}</b> Gold and <b>$${fm(S.usd)}</b> (${fm(m)} to spend).</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}<div class="sub">🔑 Secret code</div><div class="row" style="margin-bottom:10px"><input id="cheatIn" autocomplete="off" autocapitalize="characters" placeholder="Type a secret code" style="flex:2;font:16px Inter;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button data-cheat style="flex:1">Use</button></div>
  <div class="shopg">${ORD().map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
  <div class="row"><button class="go" data-place style="flex:1">Go place them</button><button data-close style="flex:1">Close</button></div>`}
 $('#shopBtn').onclick=()=>{if(S&&!S.over)showModal(shopHTML())};
@@ -1405,7 +1405,7 @@ const NUKE={nuke:{n:'Nuke',silo:'silo',c:1000,r:1,hap:10,waste:10},hbomb:{n:'Hyd
 const hasSilo=k=>myT().some(i=>S.units[i].includes(k));
 function nukeHTML(i){if(S.owner[i]===S.me||(S.waste&&S.waste[i]))return '';let h='';
  for(const [k,x] of Object.entries(NUKE)){if(!hasSilo(x.silo))continue;const m=S.gold+S.usd,done=S.nukeT===S.turn;
-  h+=`<button class="red" data-nuke="${k}" style="width:100%;margin-bottom:8px" ${m<x.c||done?'disabled':''}>☢️ Launch ${x.n} (${x.c.toLocaleString()})${x.r>1?` · destroys ${x.r} provinces`:''}</button>`}
+  const ok=!(m<x.c||done);h+=`<div class="lever${ok?'':' off'}" data-lever="${k}"><div class="lv-slot"><div class="lv-handle"></div></div><div><b>${k==='hbomb'?'💥':'☢️'} ${x.n}</b> · ${x.c.toLocaleString()}${x.r>1?` · destroys ${x.r} provinces`:''}<br><small>${ok?'Pull the lever down to launch':m<x.c?'Not enough money':'Already launched this turn'}</small></div></div>`}
  if(h&&S.nukeT===S.turn)h+=`<p class="note">You already launched this turn.</p>`;
  return h?`<div class="sub">☢️ Nuclear</div>${h}<p class="note">Destroyed land turns into nuclear waste. Nobody can go there for a long time. The whole world gets angry (−Happy).</p>`:''}
 function nukeTiles(t,r){const out=[t],seen=new Set([t]);let q=[t];while(out.length<r&&q.length){const nx=[];for(const a of q)for(const b of T[a].nb){if(seen.has(b))continue;seen.add(b);if(S.owner[b]!==S.me&&out.length<r){out.push(b);nx.push(b)}}q=nx}return out}
@@ -1416,7 +1416,57 @@ function launch(t,k){const x=NUKE[k];if(!x||S.gold+S.usd<x.c||!hasSilo(x.silo)||
  refresh();drawTray();sheet();paint();
  showModal(`<div style="font-size:70px;text-align:center">☢️</div><h2 style="text-align:center">${x.n.toUpperCase()}!</h2><p>${hit.map(i=>`<b>${esc(T[i].n)}</b>`).join(', ')} ${hit.length>1?'are':'is'} gone. Now it's nuclear waste for ${x.waste} turns.</p><p style="color:#ffb3a3">The world is shocked: −${x.hap} Happy.</p>${dec.length?`<p style="color:#ffb3a3"><b>${dec.slice(0,8).map(c=>esc(nm(c))).join(', ')}</b> declared war on you!</p>`:''}<button class="go" data-close style="width:100%">OK</button>`)}
 function wasteTurn(ev){if(!S.waste)return;for(const i of Object.keys(S.waste)){if(--S.waste[i]<=0){delete S.waste[i];S.def[i]=1;ev.push(`☢️ The nuclear waste in ${T[i].n} is gone. The land is empty now.`)}}}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||b.dataset.nuke==null)return;e.stopPropagation();launch(S.sel,b.dataset.nuke)},true);
+
+// the lever: drag the red handle down to the bottom to launch
+(()=>{const st=document.createElement('style');st.textContent=`.lever{display:flex;gap:12px;align-items:center;background:#2a0f0f;border:2px solid #7a1f1f;border-radius:12px;padding:8px 12px;margin-bottom:8px;touch-action:none;user-select:none}.lever.off{opacity:.45}
+.lv-slot{position:relative;width:26px;height:84px;border-radius:13px;background:#111;border:2px solid #555;flex:none}.lv-handle{position:absolute;left:-9px;top:-6px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7b6b,#c00 60%,#700);box-shadow:0 3px 8px #000a;cursor:grab}
+.lever.wiggle .lv-handle{animation:lvw .4s}@keyframes lvw{0%,100%{transform:translateY(0)}30%{transform:translateY(10px)}60%{transform:translateY(-3px)}}
+#nukefx{position:fixed;inset:0;z-index:200;overflow:hidden;background:radial-gradient(circle at 50% 70%,#1b2a3a,#05080c);pointer-events:all}
+#nukefx .shake{position:absolute;inset:0}#nukefx.go .shake{animation:nshake .12s 10 7.1s}
+@keyframes nshake{0%{transform:translate(0,0)}25%{transform:translate(-8px,5px)}50%{transform:translate(7px,-6px)}75%{transform:translate(-5px,-4px)}100%{transform:translate(0,0)}}
+#nukefx .ground{position:absolute;left:0;right:0;bottom:0;height:24%;background:linear-gradient(#26331a,#121a0c)}
+#nukefx .missile{position:absolute;font-size:150px;left:50%;bottom:-10%;margin-left:-75px;opacity:0;transform:rotate(-45deg);animation:nfly 2s 5s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes nfly{0%{bottom:-10%;opacity:1;transform:rotate(-45deg) scale(1)}97%{bottom:24%;opacity:1;transform:rotate(-45deg) scale(.06)}100%{bottom:24%;opacity:0;transform:rotate(-45deg) scale(.05)}}
+#nukefx .flash{position:absolute;inset:0;background:#fff;opacity:0;animation:nflash 1.1s 7s forwards}
+@keyframes nflash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
+#nukefx .cloud{position:absolute;left:50%;bottom:24%;width:0;height:0;opacity:0;animation:ncloud 3s 7.1s ease-out forwards}
+@keyframes ncloud{0%{opacity:1;transform:scale(.05)}100%{opacity:1;transform:scale(1)}}
+#nukefx .cap{position:absolute;left:-110px;top:-300px;width:220px;height:130px;border-radius:50%;background:radial-gradient(circle at 50% 60%,#fff3a0,#ff9a1f 35%,#c8461b 60%,#5a3a30 85%);box-shadow:0 0 60px #ff8a20}
+#nukefx .stem{position:absolute;left:-28px;top:-190px;width:56px;height:190px;background:linear-gradient(#ffb347,#a9552a 50%,#4d3a33);border-radius:20px 20px 6px 6px}
+#nukefx .ring{position:absolute;left:-90px;top:-210px;width:180px;height:40px;border-radius:50%;border:8px solid #d9733b88}
+#nukefx .base{position:absolute;left:-160px;top:-50px;width:320px;height:70px;border-radius:50%;background:radial-gradient(#ff9a1f,#6b4434 70%,transparent 72%)}
+#nukefx .title{position:absolute;left:0;right:0;top:12%;text-align:center;font:900 44px 'Saira Condensed',Inter;color:#ffdf5a;text-shadow:0 0 20px #f60;opacity:0;animation:nflash2 3s 7.4s forwards}
+@keyframes nflash2{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.1)}100%{opacity:1;transform:scale(1)}}
+#nukefx .siren{position:absolute;inset:-50%;background:conic-gradient(from 0deg,#ff000000 0deg,#ff0000cc 40deg,#ff000000 90deg,#ff000000 180deg,#ff0000cc 220deg,#ff000000 270deg);animation:nspin .8s linear 6.25,nsirenout .3s 4.8s forwards;z-index:5;mix-blend-mode:screen}
+#nukefx .redwash{position:absolute;inset:0;background:#f00;animation:nwash .5s ease-in-out 10 alternate,nsirenout .3s 4.8s forwards;z-index:4}
+@keyframes nspin{to{transform:rotate(360deg)}}@keyframes nwash{from{opacity:.05}to{opacity:.35}}@keyframes nsirenout{to{opacity:0;visibility:hidden}}
+#nukefx .warn{position:absolute;left:0;right:0;top:40%;text-align:center;font:900 34px 'Saira Condensed',Inter;color:#fff;text-shadow:0 0 14px #f00;z-index:6;animation:nblink .5s steps(2) 10,nsirenout .2s 4.9s forwards}
+@keyframes nblink{50%{opacity:.2}}
+#nukefx .console{position:absolute;left:0;right:0;bottom:0;height:13%;background:linear-gradient(#333,#111);border-top:4px solid #555;z-index:3}
+#nukefx .console:before{content:'';position:absolute;left:50%;top:18%;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7b6b,#c00 60%,#700);box-shadow:0 0 18px #f00}
+#nukefx .count{position:absolute;left:0;right:0;top:52%;text-align:center;font:900 60px 'Saira Condensed',Inter;color:#ffdf5a;z-index:6}
+#nukefx.h .cloud{animation-duration:3.6s}#nukefx.h .cap{transform:scale(1.5);transform-origin:50% 100%}#nukefx.h .flash{animation:nflash 1.6s 7s forwards}#nukefx.h.go .shake{animation:nshake .1s 22 7.1s}`;document.head.appendChild(st)})();
+let NA=null;
+function nukeSound(h){try{NA=NA||new (window.AudioContext||window.webkitAudioContext)();const a=NA,t=a.currentTime;NA.resume&&NA.resume();
+ const o=a.createOscillator(),g=a.createGain();o.type='sawtooth';g.gain.value=.12;o.connect(g).connect(a.destination);
+ for(let k=0;k<5;k++){o.frequency.setValueAtTime(500,t+k);o.frequency.linearRampToValueAtTime(1100,t+k+.5);o.frequency.linearRampToValueAtTime(500,t+k+1)}
+ g.gain.setValueAtTime(.12,t+4.8);g.gain.linearRampToValueAtTime(0,t+5);o.start(t);o.stop(t+5.1);
+ const len=a.sampleRate*(h?4:3),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+ const n=a.createBufferSource(),f=a.createBiquadFilter(),g2=a.createGain();n.buffer=buf;f.type='lowpass';f.frequency.value=h?300:500;g2.gain.value=h?1:.8;n.connect(f).connect(g2).connect(a.destination);n.start(t+7)}catch(e){}}
+function nukeFx(k,done){const h=k==='hbomb',el=document.createElement('div');el.id='nukefx';el.className=h?'h':'';
+ el.innerHTML=`<div class="shake"><div class="ground"></div><div class="cloud"><div class="base"></div><div class="stem"></div><div class="ring"></div><div class="cap"></div></div><div class="missile">🚀</div><div class="console"></div><div class="title">${h?'HYDROGEN BOMB!':'NUKE!'}</div></div><div class="redwash"></div><div class="siren"></div><div class="warn">⚠️ ${h?'HYDROGEN BOMB':'NUKE'} LAUNCH ⚠️</div><div class="count"></div><div class="flash"></div>`;nukeSound(h);{const c=el.querySelector('.count');let n=5;c.textContent=n;const iv=setInterval(()=>{n--;if(n<=0){c.remove();clearInterval(iv)}else c.textContent=n},1000)}
+ document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('go'));let fin=false;const end=()=>{if(fin)return;fin=true;el.remove();done()};setTimeout(end,h?11500:10600);el.addEventListener('click',()=>{if(Date.now()-t0>7500)end()});const t0=Date.now()}
+let lvDrag=null;
+document.addEventListener('pointerdown',e=>{const hd=e.target.closest('.lv-handle');if(!hd||!S)return;const lv=hd.closest('.lever');e.preventDefault();if(lv.classList.contains('off')){lv.classList.remove('wiggle');void lv.offsetWidth;lv.classList.add('wiggle');return}lvDrag={lv,hd,y0:e.clientY,max:lv.querySelector('.lv-slot').clientHeight-34};hd.setPointerCapture&&hd.setPointerCapture(e.pointerId)},true);
+document.addEventListener('pointermove',e=>{if(!lvDrag)return;const dy=Math.max(0,Math.min(lvDrag.max,e.clientY-lvDrag.y0));lvDrag.hd.style.top=(-6+dy)+'px'},true);
+document.addEventListener('pointerup',e=>{if(!lvDrag)return;const {lv,hd,y0,max}=lvDrag;lvDrag=null;const dy=e.clientY-y0;
+ if(dy>=max*.85){hd.style.top=(-6+max)+'px';const k=lv.dataset.lever,t=S.sel;setTimeout(()=>nukeFx(k,()=>launch(t,k)),250)}else{hd.style.transition='top .25s';hd.style.top='-6px';setTimeout(()=>hd.style.transition='',260);lv.classList.remove('wiggle');void lv.offsetWidth;lv.classList.add('wiggle')}},true);
+
+// ---------- secret code ----------
+const CHEATS={MONEYBAGS:{g:1e9,t:'💰 1,000,000,000 Gold!'}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S||!b.hasAttribute('data-cheat'))return;e.stopPropagation();const v=(($('#cheatIn')||{}).value||'').trim().toUpperCase().replace(/\s+/g,''),c=CHEATS[v];S.cheats=S.cheats||[];
+ if(!c){showModal(shopHTML('That code does nothing. 🤔'));return}if(S.cheats.includes(v)){showModal(shopHTML('You already used that code this game.'));return}
+ S.cheats.push(v);S.gold+=c.g;news(`🔑 Secret code: ${c.t}`);refresh();drawTray();showModal(shopHTML(`🔑 Secret code worked: ${c.t}`))},true);
 
 // ================= player accounts (session only, v3.15) =================
 // Kept in sessionStorage: gone when the game/app is closed. Nothing leaves the device (except name+flag shown in online rooms).

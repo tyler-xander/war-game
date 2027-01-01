@@ -1,1 +1,1 @@
-v3.22 (2027-01-01): short silo prices in the tray
+v3.23 (2027-01-01): nuke lever, siren, first-person nuke animation, secret code
