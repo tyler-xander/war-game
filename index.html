@@ -160,7 +160,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
   <div>
     <div class="lab"><label for="goal">How much of the world do you want to conquer?</label></div>
     <div class="big" id="goalOut">50%</div>
-    <input id="goal" type="range" min="10" max="100" step="5" value="50">
+    <input id="goal" type="range" min="1" max="100" step="1" value="50">
   </div>
   <button class="go" id="deploy" style="min-height:54px;font-size:18px">Deploy to command</button>
   <button id="onlineBtn" style="min-height:48px;font-size:16px">🌐 Play online with friends</button>
@@ -171,7 +171,7 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
   <div id="hud">
     <div id="date">2026.5</div>
     <div class="stat" title="Gold"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#ffc83d"/></svg><span id="sGold">0</span></div>
-    <div class="stat" title="Dollars"><i>$</i><span id="sUsd">0</span></div>
+    <div class="stat" title="Dollars" style="display:none"><i>$</i><span id="sUsd">0</span></div>
     <div class="stat" title="Infantry in reserve"><i>Inf</i><span id="sInf">0</span></div>
     <div class="stat" title="People"><i>Ppl</i><span id="sPpl">0</span></div><div class="stat" title="Happiness"><i>Happy</i><span id="sHap">20</span></div>
     <button id="focusBtn" aria-label="National focus"></button>
@@ -462,7 +462,8 @@ const mine=i=>S.owner[i]===S.me;
 const myT=()=>{const a=[];for(let i=0;i<N;i++)if(S.owner[i]===S.me)a.push(i);return a};
 const myPuppetT=()=>{const a=[];for(let i=0;i<N;i++){const o=S.owner[i];if(o>=0&&o!==S.me&&S.master[o]===S.me)a.push(i)}return a};
 const used=i=>S.units[i].length;
-const pw=()=>S.focus==='E'?.7:1;
+const pw=()=>(S.focus==='E'?.7:1)*happyMult();
+const happyMult=()=>!S?1:S.happy<0?.75:S.happy<10?.9:1;
 const power=i=>Math.round(uOf(i).reduce((s,k)=>s+(U[k].mob?U[k].p:0),0)*pw());
 const guard=i=>Math.round(S.units[i].reduce((s,k)=>s+(U[k].p||0)+(U[k].dp||0),0)*pw())+2+(S&&i===capital()?2:0)+(canadaLand(i)?CANADA_DEF:0);
 function hops(from,lim){const d=new Map([[from,0]]),q=[from];while(q.length){const c=q.shift();if(d.get(c)>=lim)continue;for(const n of T[c].nb)if(!d.has(n)){d.set(n,d.get(c)+1);q.push(n)}}return d}
@@ -695,7 +696,8 @@ function declare(list,why){const nw=[];for(const x of list){if(x<0||x===S.me||S.
  if(nw.length)news(`${nw.map(nm).join(', ')} ${nw.length>1?'are':'is'} now at war with you${why}.`);
  // your allies and puppets join you
  const friends=[...Array(NN).keys()].filter(f=>f!==S.me&&allies(f,S.me)&&!isHuman(f));const joined=new Set();
- for(const x of nw)for(const f of friends)if((S.master[f]===S.me||rnd()<.7)&&addWar(f,x)){joined.add(f)}
+ for(const x of nw)for(const f of friends){const near=S.owner.some((o,i)=>o===f&&T[i].nb.some(n=>S.owner[n]===x));if((S.master[f]===S.me||rnd()<(near?.8:.3))&&addWar(f,x))joined.add(f)}
+ if(S.mp)for(const x of nw)for(const f of S.mp.list)if(f!==S.me&&allies(f,S.me)&&!isWar(f,x))offer('calljoin',f,{x});
  if(joined.size)news(`${[...joined].map(nm).join(', ')} joined your war.`);
  return nw}
 function provoke(t){ // called when you attack or bomb territory t
@@ -809,7 +811,7 @@ $('#endBtn').onclick=()=>{
  // enemy offensives into your land (they invade with battle plans)
  const foes=shuffle([...S.war].filter(f=>!isHuman(f)&&S.owner.some(o=>o===f)));let offs=0;
  for(const f of foes){if(offs>=(S.turn<2?1:2)||rnd()>.45)continue;const starts=[];for(let i=0;i<N;i++)if(S.owner[i]===f&&T[i].nb.some(mine))starts.push(i);if(!starts.length)continue;
-  const e0=starts[ri(0,starts.length-1)];let a=ri(2,6)+Math.floor(S.turn/3)+Math.round((S.army[top(f)]||0)*.12)+(typeof aiSatBonus==='function'?aiSatBonus(f):0);const path=[e0];const took=[];let stop=null,cur=e0;
+  const e0=starts[ri(0,starts.length-1)];let a=ri(2,6)+Math.floor(S.turn/3)+Math.round((S.army[top(f)]||0)*.12)+(typeof aiSatBonus==='function'?aiSatBonus(f):0)-(typeof allyHelp==='function'?allyHelp(f,ev):0);const path=[e0];const took=[];let stop=null,cur=e0;
   for(let step=0;step<2&&a>0;step++){const nx=T[cur].nb.filter(n=>mine(n)&&!path.includes(n)).sort((x,y)=>guard(x)-guard(y))[0];if(nx==null)break;path.push(nx);const d=guard(nx),sz=sizeOf(nx);
    if(a>d&&(nx!==capital()||a>d+3)){S.owner[nx]=f;S.units[nx]=[];S.flips[nx]++;S.def[nx]=Math.max(1,a-d);S.happy-=1;took.push(T[nx].n);a-=d;cur=nx}
    else{S.happy+=MOD[sz].V+1;const j=S.units[nx].findIndex(k=>U[k].mob||k==='def');if(j>=0&&rnd()<.5)S.units[nx].splice(j,1);stop=T[nx].n;break}}
@@ -1568,7 +1570,7 @@ const HEAD=[(c,t)=>`BREAKING: ${nm(c)} masses troops on the border!`,(c,t)=>`RED
 function crisisHTML(){const {c,t,kind}=S.crisis,b=blocOf(S.me),g=Math.min(15,Math.max(5,Math.round(S.gold*.2)));
  const ask=kind==='land'?`give back <b>${esc(T[t].n)}</b>, which you took from them`:kind==='troops'?`pull every soldier out of <b>${esc(T[t].n)}</b>`:`pay them <b>${g} Gold</b> for "border damages"`;
  const myA=myT().reduce((s,i)=>s+power(i),0),their=S.army[top(c)]||5,bluff=Math.round(100*Math.max(.15,Math.min(.85,.4+(myA>their?.25:-.1)+(S.happy>10?.05:0))));
- return `<p class="note" style="margin:0">📰 News crisis</p><h2>${esc(HEAD[S.turn%3](c,t))}</h2><p style="display:flex;gap:10px;align-items:center">${flagIcon(c,36)}<span>${esc(nm(c))} demands that you ${ask}, or they declare war.</span></p>
+ return `${newsBox(HEAD[S.turn%3](c,t),'A red line is drawn',`${nm(c)} demands that ${nm(S.me)} ${ask.replace(/<[^>]+>/g,'').replace('you took','it took')}, or it will declare war.`)}<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${flagIcon(c,36)}<span>What do you do?</span></p>
  <div style="display:flex;flex-direction:column;gap:8px">
  <button class="red" data-crisis="bluff" style="text-align:left;padding:8px 12px"><b>😤 Stand firm</b> (bluff)<br><small>${bluff}% they back down: +3 Happy. If not: war with ${esc(nm(c))}.</small></button>
  ${b?`<button data-crisis="allies" ${S.gold+S.usd<5?'disabled':''} style="text-align:left;padding:8px 12px"><b>🤝 Call the ${esc(b)}</b> (5 money)<br><small>75% your allies scare them off: +2 Happy. If not: war, with your allies beside you.</small></button>`:''}
@@ -1582,7 +1584,7 @@ function crisisAnswer(how){const x=S.crisis;if(!x)return;S.crisis=null;const {c,
  else{S.happy-=3;if(kind==='land'&&S.owner[t]===S.me){for(const k of S.units[t])if(U[k].f==='M')S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=[];S.owner[t]=c;S.def[t]=3}
   else if(kind==='troops'){for(const k of S.units[t].filter(k=>U[k].f==='M'))S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=S.units[t].filter(k=>U[k].f!=='M')}else{pay(Math.min(g,S.gold+S.usd))}
   msg=`🏳 You backed down to ${nm(c)}. −3 Happy.`}
- news(msg);refresh();drawTray();paint();showModal(`<h2>${msg.startsWith('💥')?'War!':'Crisis over'}</h2><p>${esc(msg)}</p><button class="go" data-close data-after="1" style="width:100%">OK</button>`)}
+ news(msg);refresh();drawTray();paint();showModal(`${newsBox(msg.startsWith('💥')?`WAR! ${nm(c)} attacks ${nm(S.me)}`:how==='back'?`${nm(S.me)} backs down to ${nm(c)}`:`${nm(c)} backs down!`,msg.startsWith('💥')?'The crisis explodes':'The crisis is over',msg.replace(/^\S+ /,''))}<button class="go" data-close data-after="1" style="width:100%;margin-top:10px">OK</button>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||b.dataset.crisis==null)return;e.stopPropagation();crisisAnswer(b.dataset.crisis)},true);
 
 // ================= player accounts (session only, v3.15) =================
@@ -2033,19 +2035,19 @@ function diploExtra(i){const o=S.owner[i];if(o<0||o===S.me)return '';S.dtry=S.dt
  if(done)h+=`<p class="note">You already talked to ${esc(nm(o))} this turn. Try again next turn.</p>`;return h}
 const subjCh=(k,r)=>Math.max(0,Math.min(.75,({satellite:.3,vassal:.18,puppet:.08})[k]*(r-.6)));
 const _fsh=foreignSheetHTML;foreignSheetHTML=function(i){return _fsh(i)+(S.owner[i]>=0?diploExtra(i):'')};
-function diploDo(b){const i=S.sel,o=S.owner[i],d=b.dataset;S.dtry=S.dtry||{};let msg='',hum=isHuman(o);
+function diploDo(b){const i=S.sel,o=S.owner[i],d=b.dataset;S.dtry=S.dtry||{};let msg='',hum=isHuman(o),NH=null;
  if(d.tgold!=null){const c=+d.tgold;pay(10);pst(c).gold+=10;note(c,`👥 ${nm(S.me)} gave you 10 Gold.`);msg=`You gave 10 Gold to ${nm(c)}.`}
  else if(d.ttroop!=null){const c=+d.ttroop,n=Math.min(3,S.reserve.inf||0);S.reserve.inf-=n;const q=pst(c);q.reserve.inf=(q.reserve.inf||0)+n;note(c,`👥 ${nm(S.me)} sent you ${n} Infantry.`);msg=`You sent ${n} Infantry to ${nm(c)}.`}
  else{S.dtry[o]=S.turn;S.acted=true;const r=ratio(o);
   if(d.nap){const y=+d.nap;if(hum){offer('nap',o,{y});msg=`Pact offer sent. ${nm(o)} will answer on their turn.`}else{const ch=Math.max(.15,Math.min(.9,.5+(r>1?.2:-.1)-(S.broke&&S.broke[S.me]?.2:0)));if(rnd()<ch){napMake(S.me,o,y);msg=`🤝 ${nm(o)} signed! No attacking each other for ${y} year${y>1?'s':''}.`}else msg=`${nm(o)} said no to a pact (chance was ${Math.round(ch*100)}%).`}}
-  else if(d.threat){const t=+d.threat;if(hum){offer('threat',o,{t});msg=`Threat sent. ${nm(o)} will answer on their turn.`}else{const ch=Math.max(.08,Math.min(.8,.2+.25*(r-1)));
-   if(rnd()<ch){S.owner[t]=S.me;S.units[t]=[];S.def[t]=1;S.flips[t]++;news(`😠 ${nm(o)} gave in and handed over ${T[t].n}.`);msg=`😠 ${nm(o)} was scared and handed over ${T[t].n}!`}
-   else if(rnd()<.5){declare([top(o)],' after your threat');msg=`💥 ${nm(o)} called your bluff and declared war!`}else{S.happy-=1;msg=`😂 ${nm(o)} laughed at your threat (−1 Happy).`}}}
+  else if(d.threat){const t=+d.threat;if(hum){offer('threat',o,{t});NH=[`${nm(S.me)} warns ${nm(o)}: hand over ${T[t].n} or face war!`,`The world waits for ${nm(o)}'s answer`];msg=`${nm(o)} will answer on their turn.`}else{const ch=Math.max(.08,Math.min(.8,.2+.25*(r-1)));
+   if(rnd()<ch){S.owner[t]=S.me;S.units[t]=[];S.def[t]=1;S.flips[t]++;news(`😠 ${nm(o)} gave in and handed over ${T[t].n}.`);NH=[`${nm(o)} gives in! ${T[t].n} handed to ${nm(S.me)}`,`Threat works: no shots fired`];msg=`After ${nm(S.me)} warned of war, ${nm(o)} backed down and handed over ${T[t].n}. Crowds cheer in the streets.`}
+   else if(rnd()<.5){declare([top(o)],' after your threat');NH=[`${nm(o)} says NO! War declared`,`The bluff is called`];msg=`${nm(S.me)} demanded ${T[t].n}. ${nm(o)} refused and declared war. Troops are on the move.`}else{S.happy-=1;NH=[`${nm(o)} laughs off ${nm(S.me)}'s threat`,`An embarrassing day for ${nm(S.me)} (−1 Happy)`];msg=`${nm(o)} ignored the demand for ${T[t].n}. 'We are not scared,' their leader said.`}}}
   else if(d.askk){const k=d.askk;if(hum){offer('sdemand',o,{kind:k});msg=`Request sent. ${nm(o)} will answer on their turn.`}else if(rnd()<subjCh(k,r)){makePuppet(o,k);msg=`👑 ${nm(o)} agreed to become your ${k} without a fight!`}else msg=`${nm(o)} refused to become your ${k}. Get stronger and try again.`}
   else if(d.offk){const k=d.offk;if(hum){offer('soffer',o,{kind:k});msg=`Offer sent. ${nm(o)} will answer on their turn.`}else{becomeSubjectOf(o,k);news(`You became ${nm(o)}'s ${k}.`);msg=`🏳 You are now ${nm(o)}'s ${k}. They protect you, but take part of your Gold.`}}}
- refresh();drawTray();sheet();paint();toast('Diplomacy',msg)}
+ refresh();drawTray();sheet();paint();if(NH)showModal(newsBox(NH[0],NH[1],msg)+`<button class="go" data-close style="width:100%;margin-top:10px">OK</button>`);else toast('Diplomacy',msg)}
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;if(d.nap||d.threat||d.askk||d.offk||d.tgold!=null||d.ttroop!=null){e.stopPropagation();diploDo(b)}},true);
-Object.assign(OFFER_TXT,{nap:o=>['Non-aggression pact?',`${nm(o.from)} wants a pact: no attacking each other for ${o.y} year${o.y>1?'s':''}.`],threat:o=>['😠 A threat!',`${nm(o.from)} demands ${T[o.t].n}. Hand it over, or they might attack.`]});
+Object.assign(OFFER_TXT,{nap:o=>['Non-aggression pact?',`${nm(o.from)} wants a pact: no attacking each other for ${o.y} year${o.y>1?'s':''}.`],threat:o=>['📰 BREAKING: '+nm(o.from)+' makes a threat',`${nm(o.from)} demands ${T[o.t].n}. Hand it over, or they might attack.`]});
 const _ans=answerOffer;answerOffer=function(yes){const j=S.offers.findIndex(x=>x.to===S.me);const o=j>=0?S.offers[j]:null;if(!o||(o.type!=='nap'&&o.type!=='threat'))return _ans(yes);S.offers.splice(j,1);const f=o.from;let msg;
  if(o.type==='nap'){if(yes){napMake(f,S.me,o.y);msg=`${nm(S.me)} signed your pact.`}else msg=`${nm(S.me)} said no to your pact.`}
  else{if(yes&&S.owner[o.t]===S.me){S.owner[o.t]=f;S.units[o.t]=[];S.def[o.t]=1;news(`You handed ${T[o.t].n} to ${nm(f)}.`);msg=`😠 ${nm(S.me)} gave in and handed you ${T[o.t].n}.`}else{S.happy+=1;msg=`${nm(S.me)} said NO to your threat. Attack if you dare!`}}
@@ -2137,8 +2139,8 @@ const fkOf=i=>(S.fk&&S.fk[i])||'min';
 const minMake=lv=>Math.round((2+lv)*(techHas('fact')?1.5:1));
 const warMake=lv=>Math.round((lv+1)*(techHas('fact')?1.5:1));
 let facRep=null;
-function factoryMake(i){const lv=S.flv[i]||1;facRep=facRep||{m:0,w:[]};if(fkOf(i)==='war'){const b=biggest(warMake(lv));for(const k of b)S.reserve[k]=(S.reserve[k]||0)+1;facRep.w.push(...b)}else{const m=minMake(lv);S.minerals=(S.minerals||0)+m;facRep.m+=m}}
-function factoryKindHTML(i,lv){const k=fkOf(i);return `<div class="chips" style="margin:4px 0 6px"><button data-fk="war" class="${k==='war'?'sel':''}">⚔️ War factory</button><button data-fk="min" class="${k==='min'?'sel':''}">⛏ Mineral factory</button></div><p class="note">${k==='war'?`Makes ${warMake(lv)} power of free troops a turn (they go to your Reserve).`:`Digs ${minMake(lv)} minerals a turn. Sell them in the Shop.`}</p>`}
+function factoryMake(i){const lv=S.flv[i]||1,hm=happyMult();facRep=facRep||{m:0,w:[]};if(fkOf(i)==='war'){const b=biggest(Math.max(1,Math.round(warMake(lv)*hm)));for(const k of b)S.reserve[k]=(S.reserve[k]||0)+1;facRep.w.push(...b)}else{const m=Math.max(1,Math.round(minMake(lv)*hm));S.minerals=(S.minerals||0)+m;facRep.m+=m}}
+function factoryKindHTML(i,lv){const k=fkOf(i);return `<div class="chips" style="margin:4px 0 6px"><button data-fk="war" class="${k==='war'?'sel':''}">⚔️ War factory</button><button data-fk="min" class="${k==='min'?'sel':''}">⛏ Mineral factory</button></div><p class="note">${k==='war'?`Makes ${warMake(lv)} power of free troops a turn (they go to your Reserve).`:`Digs ${minMake(lv)} minerals a turn. Sell them in the Shop.`}${happyMult()<1?` <b style="color:#ffb3a3">Your people are unhappy, so it makes ${happyMult()<.8?'25':'10'}% less.</b>`:''}</p>`}
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(!b||!S)return;e.stopPropagation();S.fk=S.fk||{};S.fk[S.sel]=b.dataset.fk;sheet()},true);
 // report in the end-turn summary
 const _collapseE=collapseTurn;collapseTurn=function(ev){_collapseE(ev);if(facRep){if(facRep.m)ev.push(`⛏ Your Mineral factories dug ${facRep.m} minerals (you have ${S.minerals}). Sell them in the Shop.`);if(facRep.w.length)ev.push(`⚔️ Your War factories made ${facRep.w.length} unit${facRep.w.length>1?'s':''} for your Reserve.`)}facRep=null};
@@ -2196,6 +2198,44 @@ function newsReport(ev,b){const paper=PAPER[TH.key]||'Global News Network';const
  ${lead?`<p style="font-family:Georgia,serif;font-size:15px;line-height:1.4;margin:6px 0"><b>${esc(paper.split(' ').pop().toUpperCase())} —</b> ${esc(report(lead))}</p>`:''}
  ${sec('At home',home)}${sec('Around the world',world)}
  <div style="font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;border-bottom:2px solid currentColor;margin:12px 0 4px;opacity:.85">Markets</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font:13px Inter">${tk('Gold',b.g,S.gold)}${tk('$',b.u,S.usd)}${tk('People',b.p,S.people||0)}${tk('Infantry',b.i,S.reserve.inf||0)}${tk('Happy',b.h,S.happy)}${S.minerals?`<span>Minerals <b>${S.minerals}</b></span>`:''}</div></div>`}
+
+// ================= brainstorm changes (v3.32) =================
+// a small newspaper clipping for threats and crises
+function newsBox(h,sub,body){const paper=(typeof PAPER!=='undefined'&&PAPER[TH.key])||'Global News Network';return `<div style="background:#f6f1e3;color:#1c1a17;border-radius:10px;padding:10px 12px;box-shadow:inset 0 0 0 1px #d8cfb6"><div style="display:flex;justify-content:space-between;font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;border-bottom:2px solid #1c1a17;padding-bottom:4px"><span>📰 ${esc(paper)}</span><span style="color:#b91c1c">Breaking</span></div><h2 style="font:900 22px/1.1 Georgia,serif;margin:8px 0 2px;text-transform:uppercase;color:#1c1a17">${esc(h)}</h2><p style="font:italic 14px Georgia,serif;margin:0 0 6px;color:#4a443a">${esc(sub)}</p><p style="font:15px/1.4 Georgia,serif;margin:0">${esc(body)}</p></div>`}
+// one money: $ is folded into Gold
+const _refreshCh=refresh;refresh=function(){if(S&&S.usd){S.gold=Math.round(S.gold+S.usd);S.usd=0}return _refreshCh.apply(this,arguments)};
+// allies send troops when it suits them
+function allyHelp(f,ev){let help=0;const seen=new Set();for(let c=0;c<NN;c++){if(c===S.me||isHuman(c)||!allies(c,S.me)||seen.has(top(c))||!S.owner.includes(c))continue;seen.add(top(c));
+  const nearF=S.owner.some((o,i)=>o===c&&T[i].nb.some(n=>S.owner[n]===f)),nearMe=S.owner.some((o,i)=>o===c&&T[i].nb.some(n=>S.owner[n]===S.me));const strong=(S.army[c]||0)>(S.army[top(f)]||0)*.4;
+  const ch=S.master[c]===S.me?.7:(nearF||nearMe)&&strong?.5:.15;if(rnd()<ch){const n=ri(2,4);help+=n;ev.push(`🤝 ${nm(c)} sent troops to help you against ${nm(f)} (+${n} defense).`)}else if(nearF&&rnd()<.3)ev.push(`🤷 ${nm(c)} stayed out of your fight with ${nm(f)}. It wasn't in their interest.`)}return help}
+// player allies get asked to join your war
+Object.assign(OFFER_TXT,{calljoin:o=>['🤝 Your ally needs you',`${nm(o.from)} is at war with ${nm(o.x)}. Will you join the war?`]});
+const _ansCh=answerOffer;answerOffer=function(yes){const j=S.offers.findIndex(x=>x.to===S.me);const o=j>=0?S.offers[j]:null;if(!o||o.type!=='calljoin')return _ansCh(yes);S.offers.splice(j,1);
+ if(yes&&S.owner.includes(o.x)){declare([o.x],` (helping ${nm(o.from)})`);note(o.from,`🤝 ${nm(S.me)} joined your war against ${nm(o.x)}!`)}else note(o.from,`${nm(S.me)} said no: they won't join your war against ${nm(o.x)}.`);refresh();paint();closeModal(true)};
+// smarter bots: warmongers, picking on the weak, ganging up on the leader
+function landN(c){return S.owner.filter(o=>o===c).length}
+function nbNations(c){const s=new Set();for(let i=0;i<N;i++)if(S.owner[i]===c)for(const n of T[i].nb){const o=S.owner[n];if(o>=0&&o!==c)s.add(o)}return [...s]}
+const strength=c=>isHuman(c)?(c===S.me?myT().reduce((s,i)=>s+power(i),0):landN(c)*2):(S.army[c]||0);
+function warmonger(){let best=-1,bv=0;for(let c=0;c<NN;c++){if(isHuman(c)||S.master[c]>=0)continue;const n=landN(c);if(n<2||n>12)continue;const v=(S.army[c]||0)/n;if(v>bv){bv=v;best=c}}return best}
+function aiBrain(ev){if(S.brainT===S.turn)return;S.brainT=S.turn;
+ const wm=(S.wm!=null&&S.wm>=0&&S.owner.includes(S.wm)&&landN(S.wm)<=20&&!isHuman(S.wm))?S.wm:warmonger();if(wm>=0){if(S.wm!==wm){S.wm=wm;ev.push(`📰 ${nm(wm)} has a huge army for its size and is hungry for land. Analysts call it a warmonger.`)}
+  if(rnd()<.3){const t=nbNations(wm).filter(o=>!allies(o,wm)&&!isWar(wm,o)&&!napWith(wm,o)&&S.master[o]<0).sort((a,b)=>strength(a)-strength(b))[0];
+   if(t!=null&&(isHuman(t)?t===S.me:true)){if(t===S.me){if(!S.war.has(wm)){S.war.add(wm);ev.push(`⚔ The warmonger ${nm(wm)} declared war on you! You looked like the weakest neighbour.`)}}else if(addWar(wm,t,''))ev.push(`⚔ The warmonger ${nm(wm)} attacked its weakest neighbour, ${nm(t)}.`)}}}
+ // bots pick on the weakest neighbour
+ if(rnd()<.12){for(let k=0;k<10;k++){const c=ri(0,NN-1);if(isHuman(c)||S.master[c]>=0||landN(c)<3)continue;const t=nbNations(c).filter(o=>!isHuman(o)&&!allies(o,c)&&!isWar(c,o)&&!napWith(c,o)&&strength(o)*2<(S.army[c]||0)).sort((a,b)=>strength(a)-strength(b))[0];if(t!=null&&addWar(c,t,'')){ev.push(`⚔ ${nm(c)} saw that ${nm(t)} was weak and invaded.`);break}}}
+ // gang up on the leader
+ const L=crownOf();if(L>=0){const second=Math.max(0,...[...Array(NN).keys()].filter(c=>c!==L).map(landN));if(landN(L)>second*1.8&&rnd()<.25){const g=nbNations(L).filter(o=>!isHuman(o)&&!allies(o,L)&&!isWar(o,L)&&!napWith(o,L)&&S.master[o]<0);
+  if(g.length){const c=g[ri(0,g.length-1)];if(L===S.me){if(!S.war.has(c)){S.war.add(c);ev.push(`👑 ${nm(c)} says you are too powerful and declared war on you! Everyone is ganging up on the leader.`)}}else if(!isHuman(L)&&addWar(c,L,''))ev.push(`👑 ${nm(c)} joined the fight against the world leader, ${nm(L)}.`)}}}}
+const _collapseCh=collapseTurn;collapseTurn=function(ev){_collapseCh(ev);try{aiBrain(ev)}catch(e){}};
+// arrows on the map for wars and blockades
+function capT(c){let t=NAT[c].cap;if(S.owner[t]!==c)t=S.owner.indexOf(c);return t}
+function warDraw(){const vp=$('#vp');if(!vp||!S)return;let g=document.getElementById('warG');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='warG';g.setAttribute('pointer-events','none');vp.insertBefore(g,document.getElementById('tokg')||null)}
+ const r=typeof fxR==='function'?fxR():2;const line=(a,b,col,w,dash,op)=>{if(a<0||b<0)return '';const A=T[a],B=T[b];const mx=(A.x+B.x)/2,my=(A.y+B.y)/2-Math.hypot(B.x-A.x,B.y-A.y)*.15;return `<path d="M${A.x} ${A.y}Q${mx} ${my} ${B.x} ${B.y}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} opacity="${op}" stroke-linecap="round"/><circle cx="${B.x}" cy="${B.y}" r="${w*1.3}" fill="${col}" opacity="${op}"/>`};
+ let h='';const me=capT(S.me);for(const x of S.war)if(S.owner.includes(x))h+=line(capT(x),me,'#ef4444',r*.45,'',.75);
+ for(const [a,b] of S.aiw.slice(0,25))if(S.owner.includes(a)&&S.owner.includes(b))h+=line(capT(a),capT(b),'#f97316',r*.25,'',.4);
+ for(const x of S.blk||[])if(S.owner.includes(x.by)&&S.owner.includes(x.on))h+=line(capT(x.by),capT(x.on),'#38bdf8',r*.4,`${r} ${r*.7}`,.85);
+ g.innerHTML=h}
+const _refreshW=refresh;refresh=function(){const rr=_refreshW.apply(this,arguments);try{warDraw()}catch(e){}return rr};
 
 // ================= v3.6: online rooms (computers connect to each other with PeerJS; no game server) =================
 // Players only show as their country. No names and no chat, so nothing personal is shared.
@@ -2306,7 +2346,7 @@ const HOW=[
  ['🗺️ The map',`<p><b>Tap</b> any land to see who owns it. The panel at the bottom shows what you can do there.</p><p><b>Pinch</b> or use <b>+ / −</b> to zoom. Drag to move around.</p><p>The flag button switches the map between <b>flags</b>, <b>colors</b> and <b>terrain</b>.</p><p>Thick black lines are country borders. Thin lines are states and provinces.</p>`],
  ['🪖 Your army',()=>`<p>Buy troops in the <b>Shop</b>. They go to your <b>Reserve</b> (the tray at the bottom). <b>Drag</b> them onto your land.</p><div class="log">${['inf','shock','tank','panzer','plane','ship','def'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c} · ${U[k].p} power${U[k].dp?', +'+U[k].dp+' when defending':''}${U[k].x?`<br><small>${esc(U[k].x)}</small>`:''}</span></p>`).join('')}</div><p class="note">Each land has a few slots (3, 5 or 8, depending on its size).</p>`],
  ['⚔️ Attacking',`<p>1. Tap <b>your</b> land that has troops.<br>2. Tap the <b>enemy</b> land next to it.<br>3. Press <b>Attack</b>.</p><p>If your power is bigger than their defense, you take the land. A tie hurts them but you don't win it.</p><p>🛸 Drones can <b>bomb</b> land up to 3 away (−2 defense each) and drop paratroopers. ☢️ With a Missile Silo you can launch <b>Nukes</b>, and with a Hydrogen Silo, <b>Hydrogen bombs</b>. 🚢 Battleships let a coast land attack any enemy coast.</p><p>📋 <b>Battle plan</b> lets you draw arrows to plan big attacks.</p><p class="note">Winning makes your people happy. Losing makes them sad.</p>`],
- ['💰 Money and People',`<p>You have <b>Gold</b> and <b>$</b> (cash). You get $5 free every turn. Factories and Ports make Gold.</p><p>😀 <b>Happiness</b> goes up when you win and down when you lose or make hard choices. Keep it above −30!</p><p>👥 <b>People</b> come from Cities. Trade them for cash, or use them to build Factories and Ports.</p><p>🎯 <b>Focus</b>: Military (stronger troops) or Economy (more Gold). You can switch 3 times.</p><p class="note">Sometimes the public asks you for something. Your answer changes Happiness or money.</p>`],
+ ['💰 Money and People',`<p>You have <b>Gold</b>. You get 5 Gold free every turn. Ports make Gold, and you can sell minerals from Mineral factories.</p><p>😟 If Happiness drops below 10, your troops fight 10% weaker and factories make 10% less. Below 0, it's 25%.</p><p>😀 <b>Happiness</b> goes up when you win and down when you lose or make hard choices. Keep it above −30!</p><p>👥 <b>People</b> come from Cities. Trade them for cash, or use them to build Factories and Ports.</p><p>🎯 <b>Focus</b>: Military (stronger troops) or Economy (more Gold). You can switch 3 times.</p><p class="note">Sometimes the public asks you for something. Your answer changes Happiness or money.</p>`],
  ['🏭 Buildings',()=>`<div class="log">${['factory','port','city','house','prop'].map(k=>`<p style="display:flex;gap:8px;align-items:center">${tokSvg(k)}<span><b>${U[k].n}</b> · cost ${U[k].c}<br><small>${esc(U[k].x)}</small></span></p>`).join('')}</div><p class="note">Demolish a building to get 75% of its money back.</p>`],
  ['🤝 Diplomacy',`<p>Press <b>Diplomacy</b> to see your wars, hold <b>🕊 Peace talks</b> (offer or ask for Gold and land to end a war), join or start an alliance, and see your puppets.</p><p>Beat a nation and take its capital to make it your <b>satellite</b>, <b>vassal</b> or <b>puppet</b>. They fight on your side.</p><p>If you are losing badly, you can <b>surrender</b> and become someone else's subject instead of losing everything.</p><p class="note">If someone says no, you can try again next turn.</p>`],
  ['🌍 Buildings in other nations',`<p>Tap another nation's land to build there: <b>Factory</b>, <b>City</b>, <b>Propaganda Post</b> or <b>Military Base</b>. They have to say yes.</p><p>Every building makes them <b>7% more dependent</b> on you each turn:</p><div class="log"><p>20% They make fewer deals with others</p><p>30% They pay you 10% of their money</p><p>50% They become your satellite</p><p>70% They pay for your petitions</p><p>90% They become your puppet</p><p>100% They give you all their money and get half your flag</p></div><p class="note">A City abroad lets you invade from inside and train spies.</p>`],
