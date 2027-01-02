@@ -96,11 +96,11 @@ input[type=range]{width:100%;accent-color:var(--me);height:32px}
 #tabs button{min-height:34px;padding:0 12px;font-size:13px;font-weight:700}
 #tabs button.sel{background:var(--me);color:#04121a;border-color:var(--me)}
 #tabs span{margin-left:auto;font-size:12px;color:var(--dim)}
-#items{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-#items button{padding:3px 0 2px;min-height:58px;display:flex;flex-direction:column;align-items:center;gap:1px;touch-action:none;font-size:11px;font-weight:700;line-height:1.1;position:relative}
-#items button .tk{width:34px;height:34px}
+#items{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#items button{padding:2px 0 1px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:1px;touch-action:none;font-size:9.5px;font-weight:700;line-height:1.1;position:relative}
+#items button .tk{width:24px;height:24px}
 #items button.no{opacity:.35}
-#items button em{position:absolute;top:1px;right:3px;font-style:normal;font-size:11px;color:var(--gold)}
+#items button em{position:absolute;top:0;right:1px;font-style:normal;font-size:9px;background:var(--panel,#0b1118);border-radius:6px;padding:0 2px;line-height:1.2;color:var(--gold)}
 #bar{display:flex;gap:6px;padding:6px 8px max(8px,env(safe-area-inset-bottom));background:var(--panel)}
 #bar button{flex:1;font-weight:700;font-size:14px;padding:0 6px}
 #bar #endBtn{flex:1.5}
@@ -536,9 +536,9 @@ function arrowSvg(pts,col,sc){if(pts.length<2)return'';const P=pts.map(i=>[T[i].
  const h=`${x2},${y2} ${x2-L*Math.cos(a)+w*Math.sin(a)},${y2-L*Math.sin(a)-w*Math.cos(a)} ${x2-L*Math.cos(a)-w*Math.sin(a)},${y2-L*Math.sin(a)+w*Math.cos(a)}`;
  return `<path d="${d}" fill="none" stroke="#06111c" stroke-width="7" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="${col}" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><polygon points="${h}" fill="${col}" stroke="#06111c" stroke-width="1" vector-effect="non-scaling-stroke"/>`}
 function drawTokens(){
- const sc=1/V.k,sz=14;
- let h=myT().map(i=>{const us=S.units[i];if(!us.length)return'';const show=[...new Set(us)].slice(0,3);const c=T[i];const w=show.length*(sz+2)+(us.length>show.length?sz:0);
-  return `<g transform="translate(${c.x} ${c.y}) scale(${sc}) translate(${-w/2} ${-sz/2})" pointer-events="none">${show.map((k,j)=>`<g transform="translate(${j*(sz+2)} 0) scale(${sz/20})">${inner(k)}</g>`).join('')}${us.length>show.length?`<text x="${show.length*(sz+2)+1}" y="${sz-3}" font-size="10" font-weight="700" fill="#fff" stroke="#06111c" stroke-width="2.5" paint-order="stroke">+${us.length-show.length}</text>`:''}</g>`}).join('');
+ const sc=1/V.k,sz=9;const RANK=['panzer','tank','shock','inf','plane','ship','def','fort','silo','hsilo','factory','port','city','house','prop'];
+ let h=myT().map(i=>{const us=S.units[i];if(!us.length)return'';const show=[[...new Set(us)].sort((a,b)=>(RANK.indexOf(a)+99)%99-(RANK.indexOf(b)+99)%99)[0]];const c=T[i];const w=show.length*(sz+2)+(us.length>show.length?sz:0);
+  return `<g transform="translate(${c.x} ${c.y}) scale(${sc}) translate(${-w/2} ${-sz/2})" pointer-events="none">${show.map((k,j)=>`<g transform="translate(${j*(sz+2)} 0) scale(${sz/20})">${inner(k)}</g>`).join('')}${us.length>show.length?`<text x="${show.length*(sz+2)+1}" y="${sz-3}" font-size="7.5" font-weight="800" fill="#fff" stroke="#06111c" stroke-width="2" paint-order="stroke">×${us.length}</text>`:''}</g>`}).join('');
  h+=wxTokens(sc)+abroadTokens(sc,sz);h+=S.arrows.map(a=>arrowSvg(a.p,a.col,sc)).join('');
  if(drawPts.length>1)h+=`<path d="M${drawPts.map(p=>p.join(' ')).join('L')}" fill="none" stroke="#ffc83d" stroke-width="4" stroke-dasharray="8 5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
  $('#tokg').innerHTML=h;
@@ -2904,7 +2904,7 @@ howBtn();
 try{if(!localStorage.getItem('wgHow')&&!localStorage.getItem(SAVEKEY))setTimeout(()=>{if(!$('#ovl').classList.contains('on')&&$('#setup').classList.contains('on'))showHow(0)},600)}catch(e){}
 
 // ================= learning help: tutorial, tips, what's new, NEW dots, ❓ help, hold hints, short guide (v3.35) =================
-const WG_VER=3.45;
+const WG_VER=3.46;
 const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const fresh0=!LS.g('wgHow')&&!LS.g(SAVEKEY);// brand new player on this device
 if(!LS.g('wgFirst'))LS.s('wgFirst',fresh0?String(WG_VER):'3');
@@ -2980,7 +2980,8 @@ function tipBtn(){if($('#tipBtn')||!$('#zoom'))return;const b=document.createEle
 tipBtn();
 
 // ---------- 5 + 6. what's new and NEW dots ----------
-const WHATS=[[3.45,['🚚 Supply lines: cut-off lands get weaker','⭐ Veteran armies earn stars','🏰 Forts in the Shop (enemies build them too)','🌫 Fog of war','😡 Rivals remember what you did']],
+const WHATS=[[3.46,['🔍 Smaller troop icons on the map, so you can see the land','🔘 Smaller Build buttons, so the map is bigger']],
+ [3.45,['🚚 Supply lines: cut-off lands get weaker','⭐ Veteran armies earn stars','🏰 Forts in the Shop (enemies build them too)','🌫 Fog of war','😡 Rivals remember what you did']],
  [3.44,['➕ Send backup or 🏳 retreat in the middle of a battle','⏱ Real-time game online with friends: one clock for everyone','⚔️ 6 army styles now (Cannae, Pincer and All sides joined Encircle)','🧹 Old code cleaned up']],
  [3.43,['🗺 Battles now zoom into the real province: watch your divisions move and the land change color']],
  [3.42,['⚔️ 11 army styles (Spearhead, Encircle, Cannae, Pincer, Siege and more)','🎬 A battle scene for every attack, different in each era','🗺 Or watch the map change instead','🪖 Defenders are now Trenches, and they help attacks','🌨 Snow and rain slow battles down','📜 History: real winners usually win','🏛 Capitals get battles too']],
