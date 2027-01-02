@@ -471,7 +471,7 @@ function start(me,list){
  useTheater(theater);try{accStart(me)}catch(e){}
  seed=Date.now()%100000;
  const mt=tOf(me),neu=new Set(TH.neutral.map(nat));for(const [p,m] of TH.vassals||[])if(neu.has(nat(m)))neu.add(nat(p));for(const c of (list||[me]))neu.delete(c);
- S={me,turn:0,year:TH.year,gold:30,usd:0,happy:20,focus:focus0,switches:3,goal:100,
+ S={me,turn:0,year:TH.year,gold:30,happy:20,focus:focus0,switches:3,
   base:mt.reduce((s,i)=>s+T[i].a,0)/mt.length,
   owner:T.map(t=>neu.has(t.c)?-1:t.c),units:T.map(()=>[]),flv:{},reserve:{},def:[],war:new Set(),aiw:[],wn:{},stale:new Set(),flips:T.map(()=>0),revolt:{},
   blocs:{},master:NAT.map(()=>-1),myAlliance:null,pUsed:{},calm:0,acted:false,arrows:[],encDone:new Set(),
@@ -577,7 +577,7 @@ function terrAt(x,y){for(const el of document.elementsFromPoint(x,y)){if(el.pare
 function drawTray(){
  $('#tBuild').classList.toggle('sel',S.tab==='build');$('#tRes').classList.toggle('sel',S.tab==='res');
  const rc=Object.values(S.reserve).reduce((a,b)=>a+b,0);$('#tRes').textContent='Reserve'+(rc?' ('+rc+')':'');
- if(S.tab==='build'){$('#items').innerHTML=ORD().map(k=>`<button data-k="${k}" class="${S.gold+S.usd<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c>=1000?U[k].c/1000+'k':U[k].c}</em></button>`).join('')}
+ if(S.tab==='build'){$('#items').innerHTML=ORD().map(k=>`<button data-k="${k}" class="${S.gold<U[k].c?'no':''}" aria-label="${U[k].n}, cost ${U[k].c}">${tokSvg(k)}<span>${U[k].s}</span><em>${U[k].c>=1000?U[k].c/1000+'k':U[k].c}</em></button>`).join('')}
  else{const r=Object.entries(S.reserve).filter(x=>x[1]>0);$('#items').innerHTML=r.length?r.map(([k,n])=>`<button data-k="${k}" aria-label="${U[k].n} times ${n}">${tokSvg(k)}<span>${U[k].s}</span><em style="color:var(--me)">×${n}</em></button>`).join(''):'<p class="note" style="grid-column:1/-1;margin:14px 0;text-align:center">Your Reserve is empty. Buy things in the Shop, or extra units land here.</p>'}
  if(armed)arm(armed);
 }
@@ -609,21 +609,21 @@ function drop(k,i,from){
  if(k==='port'&&!T[i].co){toast('Ports need the sea',`${T[i].n} has no coast. Put your Port on land that touches the sea.`);paint();return}
  if(k==='ship'&&!T[i].co){toast('Ships need the sea',`${T[i].n} has no coast. Put your Battleship on land that touches the sea.`);paint();return}
  const full=used(i)>=SLOTS[sizeOf(i)];
- if(from==='build'){if(S.gold+S.usd<U[k].c){toast('Not enough money',`${U[k].n} costs ${U[k].c}. You have ${S.gold} Gold.`);paint();return}
+ if(from==='build'){if(S.gold<U[k].c){toast('Not enough money',`${U[k].n} costs ${U[k].c}. You have ${S.gold} Gold.`);paint();return}
   pay(U[k].c);
   if(full){S.reserve[k]=(S.reserve[k]||0)+1;toast('Sent to Reserve',`${T[i].n} is full, so your ${U[k].n} went to your Reserve.`)}
   else{S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}}
  else{if(full){toast('No room',`${T[i].n} is full (${used(i)}/${SLOTS[sizeOf(i)]}). Pick a territory with open slots.`);paint();return}S.reserve[k]--;S.units[i].push(k);if(k==='factory')S.flv[i]=S.flv[i]||1}
  refresh();select(i);drawTray();setTimeout(()=>{try{fxDrop(i)}catch(e){}},30);
 }
-function pay(c){const g=Math.min(S.gold,c);S.gold-=g;S.usd=Math.round((S.usd-(c-g))*2)/2}
+function pay(c){S.gold-=c}
 const fm=v=>Number.isInteger(v)?String(v):(Math.round(v*10)/10).toFixed(1);
 
 // ================= HUD =================
 function refresh(){
  try{accTick()}catch(e){}
  {const w=$('#wxBtn');if(w)w.style.display=feat('weather')?'':'none'}
- $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+timerTag()+'</small>';
+ $('#date').innerHTML=S.year.toFixed(1)+'<small style="white-space:nowrap">Turn '+S.turn+' '+(isWinter()?'❄️':'☀️')+'</small>';
  $('#sGold').textContent=S.gold>=1e6?(S.gold>=1e9?(S.gold/1e9).toFixed(S.gold>=1e10?0:1)+'B':(S.gold/1e6).toFixed(S.gold>=1e7?0:1)+'M'):S.gold>=1e5?Math.floor(S.gold/1e3)+'k':S.gold;$('#sPpl').textContent=S.people||0;$('#sInf').textContent=S.reserve.inf||0;
  const h=$('#sHap');h.textContent=S.happy;h.style.color=S.happy<=-7?'var(--hot)':S.happy<5?'var(--gold)':'var(--ok)';
  $('#focusBtn').textContent=S.focus==='M'?'Military':'Economy';
@@ -646,7 +646,7 @@ function sheet(){
   h+=u?`<div class="toks">${S.units[i].map(k=>tokSvg(k)).join('')}</div>`:'<p class="note">Empty. Drag something here from the tray.</p>';
   h+=`<p class="note">Attack power: <b>${power(i)}</b> · Defense: <b>${guard(i)}</b>${S.focus==='E'?' (units at 70% under Economy)':''}</p>`;
   h+=laborSheetHTML(i);
-  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div>${factoryKindHTML(i,lv)}<button data-upg="1" ${lv>=5||S.gold+S.usd<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
+  if(S.units[i].includes('factory')){const lv=S.flv[i]||1;h+=`<div class="sub">Factory level ${lv} / 5</div>${factoryKindHTML(i,lv)}<button data-upg="1" ${lv>=5||S.gold<10?'disabled':''} style="margin-bottom:12px">Upgrade for 10 Gold</button>`}
  }else{
   const neu=o<0,war=!neu&&isWar(S.me,o),st=S.stale.has(i),al=allies(o,S.me);
   if(neu)h+='<span class="badge">Neutral</span>';else{h+=`<span class="badge" style="border-color:${baseCol(o)}">${esc(nm(o))}</span>`;if(S.master[o]>=0)h+=`<span class="badge">${SUBJ[subjOf(o)].n} of ${esc(nm(S.master[o]))}</span>`;if(blocOf(top(o)))h+=`<span class="badge">${esc(blocOf(top(o)))}</span>`;h+=al?'<span class="badge me">Ally</span>':war?'<span class="badge hot">At war</span>':'<span class="badge">At peace</span>'}
@@ -783,7 +783,7 @@ function makePuppet(c,k){k=k||'puppet';S.subj[c]=k;S.master[c]=S.me;S.war.delete
 
 // ================= end turn =================
 $('#endBtn').onclick=()=>{
- if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,u:S.usd,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
+ if(S.over)return;if(S.mayor){mayorTurn();return}const W=!S.mp||mpLast();const before={g:S.gold,h:S.happy,i:S.reserve.inf||0,p:S.people||0};rollDisaster();
  let g=0,vol=0,pp=0;
  for(const i of myT())S.units[i].forEach(k=>{if(k==='factory')g+=factoryMake(i)||0;if(k==='port'&&!blkOn(S.me))g+=Math.round(PORT_GOLD*(techHas('fact')?1.5:1));if(k==='house')vol+=Math.floor(Math.max(0,S.happy)*.3);if(k==='prop')pp+=2});
  g+=ffGold();g=Math.round(g*(S.focus==='M'?.8:1));if(S.disaster&&S.disaster.k==='drought')g=Math.round(g/2);g=depTake(g);const pg=subjTribute();
@@ -865,7 +865,7 @@ const QUESTIONS=[
  {q:'Your people want a statue of you!',a:[['Build a huge statue (−10 money)',10,s=>{s.happy+=1},'+1 Happy (they think you\'re vain)'],['Build a hospital instead (−10 money)',10,s=>{s.happy+=4},'+4 Happy']]}
 ];
 function askPublic(){const i=ri(0,QUESTIONS.length-1),Q=QUESTIONS[i];S.qi=i;
- showModal(`<h2>${['The public asks','A petition from your people','Your people ask'][ri(0,2)]}</h2><p>${esc(Q.q)}</p><div style="display:flex;flex-direction:column;gap:8px">${Q.a.map((a,j)=>`<button class="${j?'':'go'}" data-ans="${j}" ${S.gold+S.usd<a[1]?'disabled':''} style="text-align:left;padding:8px 12px">${esc(a[0])}<br><small style="opacity:.8">${esc(a[3])}</small></button>`).join('')}</div>`)}
+ showModal(`<h2>${['The public asks','A petition from your people','Your people ask'][ri(0,2)]}</h2><p>${esc(Q.q)}</p><div style="display:flex;flex-direction:column;gap:8px">${Q.a.map((a,j)=>`<button class="${j?'':'go'}" data-ans="${j}" ${S.gold<a[1]?'disabled':''} style="text-align:left;padding:8px 12px">${esc(a[0])}<br><small style="opacity:.8">${esc(a[3])}</small></button>`).join('')}</div>`)}
 
 // ================= diplomacy =================
 // ================= AI armies fight real battles =================
@@ -932,7 +932,7 @@ function diplo(msg){
  <div class="sub">Your alliance</div>${b?`<p><b>${esc(b)}</b>: ${[...S.blocs[b]].filter(x=>x!==S.me).map(x=>esc(nm(x))).join(', ')||'just you'}</p>${amSub?'<p class="note">Your master decides your alliance.</p>':`<div class="row" style="margin-bottom:10px"><button data-leave style="flex:1">Leave the ${esc(b)}</button></div>`}`:`<p>You're not in an alliance.</p>${amSub?'':`<div class="row" style="margin-bottom:10px"><label for="anm" class="note" style="width:100%;margin:0">New alliance name</label><input id="anm" value="${esc(S.myAlliance||'Lyon Pact')}" style="flex:2;font:16px Inter;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button class="go" data-create style="flex:1">Create</button></div>`}`}
  ${b&&nbN.length?`<div class="sub">Invite a neighbour</div><div class="chips">${nbN.map(c=>`<button data-inv="${c}" ${tried('inv'+dk(S.me,c))?'disabled':''}>${esc(nm(c))}${tried('inv'+dk(S.me,c))?' · next turn':''}</button>`).join('')}</div>`:''}
  ${!b&&!amSub&&others.length?`<div class="sub">Ask to join</div><div class="chips">${others.map(k=>`<button data-joinb="${esc(k)}" ${tried('join'+S.me+'_'+k)?'disabled':''}>${esc(k)} (${S.blocs[k].size})${tried('join'+S.me+'_'+k)?' · next turn':''}</button>`).join('')}</div>`:''}
- <div class="sub">Your puppets, vassals and satellites</div>${pups.length?`<div class="log">${pups.map(c=>`<p><b>${esc(nm(c))}</b> · ${SUBJ[subjOf(c)].n} <button data-release="${c}" style="float:right;padding:2px 8px">Set free</button>${(()=>{const nx=TIGHT[subjOf(c)];return `<button data-tight="${c}" ${S.gold+S.usd<nx[1]?'disabled':''} style="float:right;padding:2px 8px;margin-right:6px">${nx[2]} (${nx[1]})</button>`})()}${subjOf(c)==='vassal'?`<button data-keep="${c}" style="float:right;padding:2px 8px;margin-right:6px">${S.keep.has(c)?'Take land again':'Let them keep land'}</button><br><small style="opacity:.75">${S.keep.has(c)?'They keep their land.':'They give you a territory every turn.'}</small>`:''}</p>`).join('')}</div>`:'<p>None yet. Capture an enemy capital to get one.</p>'}
+ <div class="sub">Your puppets, vassals and satellites</div>${pups.length?`<div class="log">${pups.map(c=>`<p><b>${esc(nm(c))}</b> · ${SUBJ[subjOf(c)].n} <button data-release="${c}" style="float:right;padding:2px 8px">Set free</button>${(()=>{const nx=TIGHT[subjOf(c)];return `<button data-tight="${c}" ${S.gold<nx[1]?'disabled':''} style="float:right;padding:2px 8px;margin-right:6px">${nx[2]} (${nx[1]})</button>`})()}${subjOf(c)==='vassal'?`<button data-keep="${c}" style="float:right;padding:2px 8px;margin-right:6px">${S.keep.has(c)?'Take land again':'Let them keep land'}</button><br><small style="opacity:.75">${S.keep.has(c)?'They keep their land.':'They give you a territory every turn.'}</small>`:''}</p>`).join('')}</div>`:'<p>None yet. Capture an enemy capital to get one.</p>'}
  ${beaten.length?`<div class="chips">${beaten.map(c=>`<button data-demand="${c}">Demand ${esc(nm(c))} surrender</button>`).join('')}</div>`:''}
  ${foreignDiploHTML()}${routeLines()}${blkLines()}
  <div class="sub">Your wars</div>${wl.length?`<div class="log">${wl.slice(0,20).map(x=>{const forced=amSub&&isWarOf(myM,x);return `<p>${esc(nm(x))} ${forced?'<small style="opacity:.7;float:right">your master\'s war</small>':S.peaceTry[x]===S.turn?'<small style="opacity:.7;float:right">try again next turn</small>':`<button data-ptalk="${x}" style="float:right;padding:2px 8px">🕊 Peace talks</button>`}${!forced&&badly(x)&&S.master[S.me]<0&&!tried('surr'+dk(S.me,x))?`<button data-surr0="${x}" style="float:right;padding:2px 8px;margin-right:6px">🏳 Surrender</button>`:''}</p>`}).join('')}</div>`:'<p>You are at peace.</p>'}
@@ -945,7 +945,7 @@ $('#warBtn').onclick=()=>{if(S&&!S.over)diplo()};
 function showModal(h){$('#modal').innerHTML=h;$('#ovl').classList.add('on');$('#modal').scrollTop=0;const b=$('#modal button');b&&b.focus()}
 function closeModal(after){$('#ovl').classList.remove('on');if(after)setTimeout(afterModal,30)}
 function toast(t,m){showModal(`<h2>${esc(t)}</h2><p style="white-space:pre-line">${esc(m)}</p><button class="go" data-close style="width:100%">OK</button>`)}
-function shopHTML(msg){const m=S.gold+S.usd;return `<h2>Shop</h2><p>You have <b>${fm(m)}</b> Gold.</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}<div class="sub">🔑 Secret code</div><div class="row" style="margin-bottom:10px"><input id="cheatIn" autocomplete="off" autocapitalize="characters" placeholder="Type a secret code" style="flex:2;font:16px Inter;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button data-cheat style="flex:1">Use</button></div>
+function shopHTML(msg){const m=S.gold;return `<h2>Shop</h2><p>You have <b>${fm(m)}</b> Gold.</p><div id="shopMsg">${msg||'Things you buy go to your Reserve.'}</div>${laborShopHTML()}${techHTML()}<div class="sub">🔑 Secret code</div><div class="row" style="margin-bottom:10px"><input id="cheatIn" autocomplete="off" autocapitalize="characters" placeholder="Type a secret code" style="flex:2;font:16px Inter;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"><button data-cheat style="flex:1">Use</button></div>
  <div class="shopg">${ORD().map(k=>{const x=U[k];const eff=x.p?`${x.p} power${x.dp?', +'+x.dp+' defending':''}`:x.dp?`+${x.dp} defense`:x.x;return `<div><div class="top">${tokSvg(k)}<span><b>${x.n}</b><br><small>Cost ${x.c}</small></span></div><small>${esc(eff)}</small><div class="bb"><button class="go" data-buy="${k}" data-n="1" ${m<x.c?'disabled':''}>Buy</button><button data-buy="${k}" data-n="5" ${m<x.c*5?'disabled':''}>Buy 5</button></div></div>`}).join('')}</div>
  <div class="row"><button class="go" data-place style="flex:1">Go place them</button><button data-close style="flex:1">Close</button></div>`}
 $('#shopBtn').onclick=()=>{if(S&&!S.over)showModal(shopHTML())};
@@ -957,14 +957,14 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');
  if(b.hasAttribute('data-close'))closeModal(b.hasAttribute('data-after'));
  else if(b.hasAttribute('data-switch')){S.focus=S.focus==='M'?'E':'M';S.switches--;news(`Switched focus to ${S.focus==='M'?'Military':'Economy'}.`);closeModal();refresh();sheet()}
  else if(b.hasAttribute('data-new')){closeModal();S=null;$('#game').classList.remove('on','mayor');$('#setup').classList.add('on');drawSetup()}
- else if(d.buy){const k=d.buy,n=+d.n,c=U[k].c*n;if(S.gold+S.usd<c)return;pay(c);S.reserve[k]=(S.reserve[k]||0)+n;news(`Bought ${n} ${U[k].n} for ${c}.`);refresh();drawTray();const y=$('#modal').scrollTop;$('#modal').innerHTML=shopHTML(`Bought ${n>1?n+' '+({inf:'Infantry',factory:'Factories'}[k]||U[k].n+'s'):U[k].n}! You have ${S.reserve[k]} in your Reserve.`);$('#modal').scrollTop=y}
+ else if(d.buy){const k=d.buy,n=+d.n,c=U[k].c*n;if(S.gold<c)return;pay(c);S.reserve[k]=(S.reserve[k]||0)+n;news(`Bought ${n} ${U[k].n} for ${c}.`);refresh();drawTray();const y=$('#modal').scrollTop;$('#modal').innerHTML=shopHTML(`Bought ${n>1?n+' '+({inf:'Infantry',factory:'Factories'}[k]||U[k].n+'s'):U[k].n}! You have ${S.reserve[k]} in your Reserve.`);$('#modal').scrollTop=y}
  else if(b.hasAttribute('data-place')){closeModal();S.tab='res';arm(null);drawTray();hint('Drag from your Reserve onto your land');setTimeout(()=>{if(!drag&&!armed&&!S.plan)hint('')},2500)}
  else if(d.subj!=null){const c=+d.c;if(S.demanding===c&&isHuman(c)){S.demanding=null;ffInit();offer('sdemand',c,{kind:d.subj});news(`You demanded that ${nm(c)} become your ${d.subj}.`);diplo(`Demand sent. ${nm(c)} will answer on their turn.`);return}if(S.demanding===c){S.demanding=null;const odds={puppet:.55,vassal:.7,satellite:.85}[d.subj];if(rnd()<odds){makePuppet(c,d.subj);diplo(`${nm(c)} gave up and became your ${d.subj}!`)}else diplo(`${nm(c)} refused. Take more of their land and try again.`)}else{makePuppet(c,d.subj);closeModal(true)}refresh();sheet()}
  else if(d.peace!=null){const c=+d.peace;S.peaceTry[c]=S.turn;S.acted=true;if(isHuman(c)){ffInit();offer('peace',c);news(`You offered peace to ${nm(c)}.`);diplo(`Peace offer sent. ${nm(c)} will answer on their turn.`);return}const theirsLost=tOf(c).filter(i=>S.owner[i]===S.me).length,mineLost=myHomeLost(c);
   const myArmy=myT().reduce((s,i)=>s+power(i),0)+(S.reserve.inf||0),their=S.army[top(c)]||5;let ch=.3+.12*(theirsLost-mineLost)+(myArmy>their*.5?.15:-.1);ch=Math.max(.05,Math.min(.9,ch));
   if(rnd()<ch){S.war.delete(c);for(let p=0;p<NN;p++)if(S.master[p]===c)S.war.delete(p);S.happy+=2;news(`You made peace with ${nm(c)}.`);diplo(`🕊 ${nm(c)} agreed to peace! The war is over and everyone keeps the land they hold now (+2 Happy).`)}
   else diplo(`${nm(c)} refused peace this time (chance was ${Math.round(ch*100)}%). Win more battles, then try again next turn.`);refresh()}
- else if(d.tight!=null){const c=+d.tight,k=subjOf(c),nx=TIGHT[k];if(S.gold+S.usd<nx[1])return;pay(nx[1]);S.happy-=1;
+ else if(d.tight!=null){const c=+d.tight,k=subjOf(c),nx=TIGHT[k];if(S.gold<nx[1])return;pay(nx[1]);S.happy-=1;
   if(nx[0]==='annex'){let n=0;for(let i=0;i<N;i++)if(S.owner[i]===c){S.owner[i]=S.me;n++}S.master[c]=-1;S.subj[c]=null;S.keep.delete(c);news(`${nm(c)} became part of your country.`);diplo(`${nm(c)} is now part of ${nm(S.me)}! You got ${n} territor${n>1?'ies':'y'} (−1 Happy).`)}
   else{S.subj[c]=nx[0];news(`${nm(c)} is now your ${nx[0]}.`);diplo(`${nm(c)} is now your ${nx[0]} (−1 Happy).`)}refresh();drawTray()}
  else if(d.keep!=null){const c=+d.keep;if(S.keep.has(c)){S.keep.delete(c);diplo(`${nm(c)} will give you a territory every turn again.`)}else{S.keep.add(c);S.happy+=1;diplo(`${nm(c)} can keep its land now. They like you more (+1 Happy).`)}refresh()}
@@ -1016,8 +1016,6 @@ function startBlk(){if(TH.key!=='real'||!feat('blk'))return;const us=NAT.findInd
  else if(S.me===cu){S.blk.push({by:us,on:cu,left:6});news('🚢 The USA is blockading your coast! Battleships can break it.')}
  else news('🚢 The USA is blockading Cuba.')}
 // old saves from the 10-minute game: drop the clock
-function timerTag(){return ''}
-setInterval(()=>{if(S&&S.tleft!=null){delete S.tleft;refresh()}},2000);
 
 // ================= era themes + living map (v3.24) =================
 (()=>{const st=document.createElement('style');st.textContent=`
@@ -1092,7 +1090,6 @@ const half=v=>Math.round(v*2)/2;
 // what a thing on a tile cost to buy (factories include their upgrades)
 const paidFor=(k,i)=>U[k].c*(k==='factory'?(S.flv[i]||1):1);
 const refundOf=(k,i)=>half(paidFor(k,i)*REFUND);
-const portBack=Math.round(PORT_PEOPLE*REFUND); // a Port was paid in People, so it gives People back
 const isBuilding=k=>U[k].f==='E';
 function fixOld(s){if(s&&s.owner&&s.owner.length<N){for(let i=s.owner.length;i<N;i++){s.owner.push(T[i].c);s.units&&s.units.push([]);s.def&&s.def.push(2);s.flips&&s.flips.push(0)}} // older saves: People start at 0 and Trains become Cities
  const fix=o=>{if(!o)return;if(o.people==null)o.people=0;if(o.reserve&&o.reserve.train){o.reserve.city=(o.reserve.city||0)+o.reserve.train;delete o.reserve.train}if(o.reserve&&o.reserve.wall){o.reserve.def=(o.reserve.def||0)+o.reserve.wall;delete o.reserve.wall}};
@@ -1139,7 +1136,7 @@ function ffInit(s){s=s||S;if(!s)return;s.abroad=s.abroad||[];s.dep=s.dep||{};s.o
  if(s.ffac){for(const t in s.ffac)s.abroad.push({t:+t,o:s.ffac[t],k:'factory'});delete s.ffac} // games saved with v3.9
  s.offers=s.offers.filter(o=>o.type!=='dep');delete s.depAsk}
 const pst=c=>c===S.me?S:(S.mp&&S.mp.list.includes(c)?S.mp.ps[S.mp.list.indexOf(c)]:null);
-function payBy(c,v){const o=pst(c);if(!o||o.gold+o.usd<v)return false;const g=Math.min(o.gold,v);o.gold-=g;o.gold-=0;return true}
+function payBy(c,v){const o=pst(c);if(!o||o.gold<v)return false;const g=Math.min(o.gold,v);o.gold-=g;return true}
 const dk=(a,h)=>a+'_'+h;
 const depOf=(a,h)=>(S&&S.dep&&S.dep[dk(a,h)])||0;
 const abAt=t=>S.abroad.filter(e=>e.t===t);
@@ -1175,7 +1172,7 @@ function foreignSheetHTML(i){ffInit();const o=S.owner[i];if(o<0||o===S.me)return
  h+=cityInvadeHTML(i)+blkHTML(i);
  if(isWar(S.me,o))return h;
  h+=tradeHTML(i);
- const full=used(i)+here.length>=SLOTS[sizeOf(i)],money=S.gold+S.usd,k='ff'+dk(S.me,o);
+ const full=used(i)+here.length>=SLOTS[sizeOf(i)],money=S.gold,k='ff'+dk(S.me,o);
  const opts=ABK.filter(x=>!here.some(e=>e.o===S.me&&e.k===x));
  h+=`<div class="sub">🏭 Build in ${esc(nm(o))}</div><p class="note">Every building you have here makes them ${DEP_STEP}% more dependent on you each turn. Factory: you get ${FF_MINE} Gold a turn, they get ${FF_HOST}. City: +1 Person a turn for you. Propaganda Post: +2 Happy a turn for you. Military Base: station up to ${BASE_CAP} troops and attack from here.${isHuman(o)?' They are a player, so they answer on their turn.':''}</p>`;
  if(full)h+=`<p class="note">No free slot here.</p>`;
@@ -1241,7 +1238,7 @@ function foreignDiploHTML(){ffInit();let h='';
  if(hosts.length)h+=`<div class="sub">🏭 Nations that depend on you</div><div class="log">${hosts.map(o=>{const n=abOf(S.me,o).length,dp=depOf(S.me,o);const wars=dp>=50?S.aiw.filter(([x,y])=>x===o||y===o).map(([x,y])=>x===o?y:x).filter(y=>S.owner.includes(y)):[];
   return `<p><b>${esc(nm(o))}</b> · ${n} building${n!==1?'s':''} · <b>${dp}%</b><br><small style="opacity:.75">${DEP_LEVELS.filter(l=>dp>=l[0]).map(l=>l[1]).join(' · ')||'Next: at 20% they make fewer deals with others.'}</small>${wars.map(y=>`<br><button data-dpeace="${o}_${y}" style="padding:2px 8px;margin-top:4px">Order ${esc(nm(o))} to make peace with ${esc(nm(y))}</button>`).join('')}</p>`}).join('')}</div>`;
  const invs=[...new Set(abHere().map(e=>e.o))];
- if(invs.length)h+=`<div class="sub">🏭 Foreign buildings in your land</div><div class="log">${invs.map(a=>{const es=abOf(a,S.me),dp=depOf(a,S.me),cost=es.reduce((s,e)=>s+ACOST[e.k],0);return `<p><b>${esc(nm(a))}</b> · ${es.length} building${es.length>1?'s':''} · you are ${dp}% dependent${dp<50?`<br><button data-ffbuy="${a}" ${S.gold+S.usd<cost?'disabled':''} style="padding:2px 8px;margin-top:4px">Buy ${es.length>1?'them':'it'} (${cost})</button> <button class="red" data-ffgrab="${a}" style="padding:2px 8px;margin-top:4px">Grab ${es.length>1?'them':'it'}</button><br><small style="opacity:.75">Grabbing is free and resets dependence, but gives ${esc(nm(a))} a free reason for war. At 50% it's too late.</small>`:'<br><small style="opacity:.75">You depend on them too much to fight back.</small>'}</p>`}).join('')}</div>`;
+ if(invs.length)h+=`<div class="sub">🏭 Foreign buildings in your land</div><div class="log">${invs.map(a=>{const es=abOf(a,S.me),dp=depOf(a,S.me),cost=es.reduce((s,e)=>s+ACOST[e.k],0);return `<p><b>${esc(nm(a))}</b> · ${es.length} building${es.length>1?'s':''} · you are ${dp}% dependent${dp<50?`<br><button data-ffbuy="${a}" ${S.gold<cost?'disabled':''} style="padding:2px 8px;margin-top:4px">Buy ${es.length>1?'them':'it'} (${cost})</button> <button class="red" data-ffgrab="${a}" style="padding:2px 8px;margin-top:4px">Grab ${es.length>1?'them':'it'}</button><br><small style="opacity:.75">Grabbing is free and resets dependence, but gives ${esc(nm(a))} a free reason for war. At 50% it's too late.</small>`:'<br><small style="opacity:.75">You depend on them too much to fight back.</small>'}</p>`}).join('')}</div>`;
  const cbs=Object.keys(S.cb).filter(k=>S.cb[k]&&+k.split('_')[0]===S.me).map(k=>+k.split('_')[1]).filter(c=>S.owner.includes(c)&&!isWar(S.me,c));
  if(cbs.length)h+=`<div class="chips">${cbs.map(c=>`<button class="red" data-cbwar="${c}">⚔ War on ${esc(nm(c))} (they took your buildings)</button>`).join('')}</div><p class="note">A free reason for war: only they fight you, not their alliance, and your people back you (+1 Happy).</p>`;
  return h}
@@ -1335,7 +1332,7 @@ function routeLines(){mechInit();const rs=routesOf(S.me);if(!rs.length)return ''
  return `<div class="sub">⚓ Your trade routes</div><div class="log">${rs.map(r=>{const o=r.a===S.me?r.b:r.a;return `<p>${flagIcon(o,18)} <b>${esc(nm(o))}</b> · +${ROUTE_GOLD} Gold a turn${(wxOf(r.pa)==='storm'||wxOf(r.pb)==='storm')?' · ⛈️ storm now':''} <button data-unroute="${o}" style="padding:2px 8px">End</button></p>`}).join('')}</div>`}
 
 // ---------- technology ----------
-function techHTML(){if(!feat('tech'))return '';mechInit();const t=S.tech,m=S.gold+S.usd;
+function techHTML(){if(!feat('tech'))return '';mechInit();const t=S.tech,m=S.gold;
  let h=`<div class="sub">🔬 Technology</div><p class="note">Pay to start an upgrade. It is ready in ${TECH_TURNS} turns. One at a time.</p>`;
  if(t.cur)h+=`<p>Working on <b>${TECH[t.cur].e} ${TECH[t.cur].n}</b>: ready in ${t.left} turn${t.left>1?'s':''}.</p>`;
  h+=`<div class="shopg">${Object.keys(TECH).map(k=>{const x=TECH[k],has=t.has.includes(k);return `<div><div class="top"><span style="font-size:24px">${x.e}</span><span><b>${x.n}</b><br><small>${has?'Done ✅':'Cost '+x.c}</small></span></div><small>${esc(x.t)}</small><div class="bb">${has?'':`<button class="go" data-tech="${k}" ${t.cur||m<x.c?'disabled':''}>${t.cur===k?'Working…':'Start'}</button>`}</div></div>`}).join('')}</div>`;
@@ -1350,7 +1347,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else{S.tries['tr'+o]=S.turn;toast('They said no',ch===0?`${nm(o)} depends on another nation and won't trade with you.`:`${nm(o)} doesn't want to trade right now. Try again next turn.`)}
   sheet();paint();return}
  if(d.unroute!=null){e.stopPropagation();const o=+d.unroute;S.routes=S.routes.filter(r=>!((r.a===S.me&&r.b===o)||(r.b===S.me&&r.a===o)));news(`⚓ You ended your trade route with ${nm(o)}.`);note(o,`${nm(S.me)} ended your trade route.`);b.closest('p').remove();return}
- if(d.tech){e.stopPropagation();mechInit();const k=d.tech,x=TECH[k];if(S.tech.cur||S.tech.has.includes(k)||S.gold+S.usd<x.c)return;pay(x.c);S.tech.cur=k;S.tech.left=TECH_TURNS;news(`🔬 You started ${x.n}.`);refresh();showModal(shopHTML(`Started ${x.e} ${x.n}. Ready in ${TECH_TURNS} turns.`));return}
+ if(d.tech){e.stopPropagation();mechInit();const k=d.tech,x=TECH[k];if(S.tech.cur||S.tech.has.includes(k)||S.gold<x.c)return;pay(x.c);S.tech.cur=k;S.tech.left=TECH_TURNS;news(`🔬 You started ${x.n}.`);refresh();showModal(shopHTML(`Started ${x.e} ${x.n}. Ready in ${TECH_TURNS} turns.`));return}
 },true);
 
 // ---------- blockades (v3.17) ----------
@@ -1388,7 +1385,7 @@ function blkTurn(ev){blkInit();
 function blkLines(){blkInit();const mine=blkMine(),on=S.blk.filter(x=>x.on===S.me);if(!mine.length&&!on.length)return '';
  return `<div class="sub">🚢 Blockades</div><div class="log">${mine.map(x=>`<p>You are blockading <b>${esc(nm(x.on))}</b> <button data-unblk="${x.on}" style="padding:2px 8px">Stop</button></p>`).join('')}${on.map(x=>`<p><b>${esc(nm(x.by))}</b> is blockading you${x.left?` (${x.left} more turn${x.left>1?'s':''})`:''}.</p>`).join('')}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;
- if(d.blk!=null){e.stopPropagation();blkInit();const o=+d.blk;if(allies(o,S.me)||blkBy(S.me,o)||myShips(S.me)<=blkMine().length)return;S.blk.push({by:S.me,on:o});S.acted=true;news(`🚢 You started a blockade of ${nm(o)}.`);note(o,`${nm(S.me)} is blockading your coast! Your Ports and trade routes make nothing and you can't sell minerals.`);accMedal('blk');sheet();paint();return}
+ if(d.blk!=null){e.stopPropagation();blkInit();const o=+d.blk;if(allies(o,S.me)||blkBy(S.me,o)||myShips(S.me)<=blkMine().length)return;S.blk.push({by:S.me,on:o});S.acted=true;news(`🚢 You started a blockade of ${nm(o)}.`);note(o,`${nm(S.me)} is blockading your coast! Your Ports and trade routes make nothing.`);accMedal('blk');sheet();paint();return}
  if(d.unblk!=null){e.stopPropagation();blkInit();const o=+d.unblk;S.blk=S.blk.filter(x=>!(x.by===S.me&&x.on===o));news(`🚢 You stopped your blockade of ${nm(o)}.`);if(b.closest('#sheet'))sheet();else b.closest('p').remove();return}
 },true);
 
@@ -1406,7 +1403,7 @@ function termsTxt(from,to,gold,land,t){const out=[];
  if(gold>0)out.push(`${nm(from)} pays ${nm(to)} ${gold} Gold`);if(gold<0)out.push(`${nm(to)} pays ${nm(from)} ${-gold} Gold`);
  if(land==='back')out.push(`${nm(from)} gives back the land it took from ${nm(to)}`);if(land==='take'&&t>=0)out.push(`${nm(to)} gives ${T[t].n} to ${nm(from)}`);if(land==='draw'&&t&&t.take){const nn=a=>a.slice(0,5).map(i=>T[i].n).join(', ')+(a.length>5?` and ${a.length-5} more`:'');if(t.take.length)out.push(`${nm(to)} gives ${nn(t.take)} to ${nm(from)}`);if(t.give.length)out.push(`${nm(from)} gives ${nn(t.give)} to ${nm(to)}`)}
  return out.length?out.join(', ')+'.':'Everyone keeps the land they hold now.'}
-function ptHTML(){const c=PT.c,held=heldFrom(S.me,c).length,tl=wantLand(c),money=S.gold+S.usd,human=isHuman(c);
+function ptHTML(){const c=PT.c,held=heldFrom(S.me,c).length,tl=wantLand(c),money=S.gold,human=isHuman(c);
  const gch=[[-20,'They pay 20'],[-10,'They pay 10'],[-5,'They pay 5'],[0,'Nobody pays'],[5,'You pay 5'],[10,'You pay 10'],[20,'You pay 20']];
  const lch=[['keep','Keep what everyone holds']];if(held)lch.push(['back',`Give back their land (${held})`]);if(tl>=0)lch.push(['take',`They give you ${T[tl].n}`]);lch.push(['draw',PT.d&&(PT.d.take.length||PT.d.give.length)?`✏️ Your drawn border (take ${PT.d.take.length}, give ${PT.d.give.length})`:'✏️ Draw the new border']);
  if(PT.land==='take')PT.t=tl;if(!lch.some(x=>x[0]===PT.land))PT.land='keep';
@@ -1431,7 +1428,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(d.ptl!=null){e.stopPropagation();if(d.ptl==='draw'){PT.land='draw';PT.d=PT.d||{take:[],give:[]};closeModal();drawStart();return}PT.land=d.ptl;showModal(ptHTML());return}
  if(b.hasAttribute('data-ptback')){e.stopPropagation();PT=null;diplo();return}
  if(b.hasAttribute('data-ptsend')){e.stopPropagation();const {c,gold,land}=PT,t=land==='take'?wantLand(c):land==='draw'?{take:PT.d.take.slice(),give:PT.d.give.slice()}:-1;const PTd=PT;PT=null;S.peaceTry[c]=S.turn;S.acted=true;
-  if(gold>0&&S.gold+S.usd<gold){diplo('Not enough money for that deal.');return}
+  if(gold>0&&S.gold<gold){diplo('Not enough money for that deal.');return}
   if(isHuman(c)){ffInit();offer('peace',c,{gold,land,t});news(`You offered peace to ${nm(c)}: ${termsTxt(S.me,c,gold,land,t)}`);diplo(`Peace offer sent. ${nm(c)} will answer on their turn. You only pay if they say yes.`);return}
   PT=PTd;const ch=peaceChance(c,gold,land);PT=null;
   if(rnd()<ch){if(gold>0)pay(gold);if(gold<0)S.gold+=-gold;const g0=gold;applyPeace(S.me,c,0,land,t);S.happy+=2;news(`🕊 Peace with ${nm(c)}: ${termsTxt(S.me,c,g0,land,t)}`);refresh();drawTray();paint();diplo(`🕊 ${nm(c)} said yes! ${termsTxt(S.me,c,g0,land,t)} The war is over (+2 Happy).`)}
@@ -1443,12 +1440,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 const NUKE={nuke:{n:'Nuke',silo:'silo',c:1000,r:1,hap:10,waste:10},hbomb:{n:'Hydrogen bomb',silo:'hsilo',c:10000,r:5,hap:25,waste:15}};
 const hasSilo=k=>myT().some(i=>S.units[i].includes(k));
 function nukeHTML(i){if(S.owner[i]===S.me||(S.waste&&S.waste[i]))return '';let h='';
- for(const [k,x] of Object.entries(NUKE)){if(!hasSilo(x.silo))continue;const m=S.gold+S.usd,done=S.nukeT===S.turn;
+ for(const [k,x] of Object.entries(NUKE)){if(!hasSilo(x.silo))continue;const m=S.gold,done=S.nukeT===S.turn;
   const ok=!(m<x.c||done);h+=`<div class="lever${ok?'':' off'}" data-lever="${k}"><div class="lv-slot"><div class="lv-handle"></div></div><div><b>${k==='hbomb'?'💥':'☢️'} ${x.n}</b> · ${x.c.toLocaleString()}${x.r>1?` · destroys ${x.r} provinces`:''}<br><small>${ok?'Pull the lever down to launch':m<x.c?'Not enough money':'Already launched this turn'}</small></div></div>`}
  if(h&&S.nukeT===S.turn)h+=`<p class="note">You already launched this turn.</p>`;
  return h?`<div class="sub">☢️ Nuclear</div>${h}<p class="note">Destroyed land turns into nuclear waste. Nobody can go there for a long time. The whole world gets angry (−Happy).</p>`:''}
 function nukeTiles(t,r){const out=[t],seen=new Set([t]);let q=[t];while(out.length<r&&q.length){const nx=[];for(const a of q)for(const b of T[a].nb){if(seen.has(b))continue;seen.add(b);if(S.owner[b]!==S.me&&out.length<r){out.push(b);nx.push(b)}}q=nx}return out}
-function launch(t,k){const x=NUKE[k];if(!x||S.gold+S.usd<x.c||!hasSilo(x.silo)||S.owner[t]===S.me)return;pay(x.c);S.nukeT=S.turn;S.acted=true;
+function launch(t,k){const x=NUKE[k];if(!x||S.gold<x.c||!hasSilo(x.silo)||S.owner[t]===S.me)return;pay(x.c);S.nukeT=S.turn;S.acted=true;
  const dec=S.owner[t]>=0?provoke(t):[];S.waste=S.waste||{};const hit=nukeTiles(t,x.r);
  for(const i of hit){S.owner[i]=-1;S.units[i]=[];S.def[i]=0;S.waste[i]=x.waste;if(S.flv)delete S.flv[i];S.abroad&&(S.abroad=S.abroad.filter(e=>e.t!==i))}
  S.happy-=x.hap;news(`☢️ You launched a ${x.n} at ${T[t].n}. ${hit.length} province${hit.length>1?'s':''} destroyed. −${x.hap} Happy.`);
@@ -1539,7 +1536,7 @@ function crisisHTML(){const {c,t,kind}=S.crisis,b=blocOf(S.me),g=Math.min(15,Mat
  return `${newsBox(HEAD[S.turn%3](c,t),'A red line is drawn',`${nm(c)} demands that ${nm(S.me)} ${ask.replace(/<[^>]+>/g,'').replace('you took','it took')}, or it will declare war.`)}<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${flagIcon(c,36)}<span>What do you do?</span></p>
  <div style="display:flex;flex-direction:column;gap:8px">
  <button class="red" data-crisis="bluff" style="text-align:left;padding:8px 12px"><b>😤 Stand firm</b> (bluff)<br><small>${bluff}% they back down: +3 Happy. If not: war with ${esc(nm(c))}.</small></button>
- ${b?`<button data-crisis="allies" ${S.gold+S.usd<5?'disabled':''} style="text-align:left;padding:8px 12px"><b>🤝 Call the ${esc(b)}</b> (5 money)<br><small>75% your allies scare them off: +2 Happy. If not: war, with your allies beside you.</small></button>`:''}
+ ${b?`<button data-crisis="allies" ${S.gold<5?'disabled':''} style="text-align:left;padding:8px 12px"><b>🤝 Call the ${esc(b)}</b> (5 money)<br><small>75% your allies scare them off: +2 Happy. If not: war, with your allies beside you.</small></button>`:''}
  <button data-crisis="back" style="text-align:left;padding:8px 12px"><b>🏳 Back down</b><br><small>Do what they ask. No war, but −3 Happy.</small></button></div>`}
 function crisisAnswer(how){const x=S.crisis;if(!x)return;S.crisis=null;const {c,t,kind}=x,g=Math.min(15,Math.max(5,Math.round(S.gold*.2)));let msg='';
  const myA=myT().reduce((s,i)=>s+power(i),0),their=S.army[top(c)]||5;
@@ -1548,7 +1545,7 @@ function crisisAnswer(how){const x=S.crisis;if(!x)return;S.crisis=null;const {c,
  if(how==='bluff'){if(rnd()<Math.max(.15,Math.min(.85,.4+(myA>their?.25:-.1)+(S.happy>10?.05:0)))){S.happy+=3;msg=`😤 You stood firm and ${nm(c)} backed down! +3 Happy.`}else{const d=war();msg=`💥 ${nm(c)} called your bluff. War! ${d.length>1?d.slice(1).map(nm).join(', ')+' joined them.':''}`}}
  else if(how==='allies'){pay(5);if(rnd()<.75){S.happy+=2;msg=`🤝 Your allies lined up with you and ${nm(c)} backed down! +2 Happy.`}else{const d=war();const b=blocOf(S.me);if(b)for(const a of S.blocs[b])if(a!==S.me&&!isHuman(a))addWar(a,c);msg=`💥 ${nm(c)} attacked anyway. War! Your allies in the ${b} are fighting with you.`}}
  else{S.happy-=3;if(kind==='land'&&S.owner[t]===S.me){for(const k of S.units[t])if(U[k].f==='M')S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=[];S.owner[t]=c;S.def[t]=3}
-  else if(kind==='troops'){for(const k of S.units[t].filter(k=>U[k].f==='M'))S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=S.units[t].filter(k=>U[k].f!=='M')}else{pay(Math.min(g,S.gold+S.usd))}
+  else if(kind==='troops'){for(const k of S.units[t].filter(k=>U[k].f==='M'))S.reserve[k]=(S.reserve[k]||0)+1;S.units[t]=S.units[t].filter(k=>U[k].f!=='M')}else{pay(Math.min(g,S.gold))}
   msg=`🏳 You backed down to ${nm(c)}. −3 Happy.`}
  news(msg);refresh();drawTray();paint();showModal(`${newsBox(msg.startsWith('💥')?`WAR! ${nm(c)} attacks ${nm(S.me)}`:how==='back'?`${nm(S.me)} backs down to ${nm(c)}`:`${nm(c)} backs down!`,msg.startsWith('💥')?'The crisis explodes':'The crisis is over',msg.replace(/^\S+ /,''))}<button class="go" data-close data-after="1" style="width:100%;margin-top:10px">OK</button>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S||b.dataset.crisis==null)return;e.stopPropagation();crisisAnswer(b.dataset.crisis)},true);
@@ -1619,8 +1616,8 @@ function cardHTML(){const a=accCur();if(!a)return whoHTML();const r=rankOf(a.pts
 // medal / rank pop-ups wait until no other window is open, so they never hide a report
 const accQ=[];function accNote(t,m){if(t.startsWith('🎖️')){const j=accQ.findIndex(x=>x[0].startsWith('🎖️'));if(j>=0){accQ[j]=[t,m];return}}accQ.push([t,m])}
 setInterval(()=>{if(!accQ.length||!S||$('#ovl').classList.contains('on')||!$('#game').classList.contains('on'))return;const [t,m]=accQ.shift();toast(t,m)},700);
-let accGame={taken:0,spy:0,nat:null};
-function accStart(nat){accGame={taken:0,spy:0,nat}}
+let accGame={taken:0,nat:null};
+function accStart(nat){accGame={taken:0,nat}}
 const accOn=()=>{const a=accCur();return a&&S&&accGame.nat!=null&&S.me===accGame.nat?a:null};
 function accPoints(n,why){const a=accOn();if(!a)return;const r=rankOf(a.pts);a.pts+=n;const r2=rankOf(a.pts);accSave();
  if(r2>r)accNote(`🎖️ Rank up! ${RANKS[r2][0]} ${a.name}`,`You are now a ${RANKS[r2][0]}. New flag shapes and land colors unlocked.`)}
@@ -1664,7 +1661,6 @@ function biome(i){const l=latOf(i),x=T[i].x,a=Math.abs(l);
  if((x>460&&x<700&&l>=15&&l<=33)||(x>820&&x<935&&l<=-19&&l>=-32)||(x>190&&x<265&&l>=28&&l<=38)||(x>690&&x<810&&l>=38&&l<=47)||(x>330&&x<360&&l<=-15&&l>=-30)||(x>550&&x<600&&l<=-17&&l>=-28))return 'desert';
  if(a<=12)return 'jungle';return 'plains'}
 const BIOME_COL={ice:'#e8f1f7',tundra:'#9fb4a8',forest:'#2f6b3e',desert:'#d9b46a',jungle:'#1f7a3a',plains:'#7fae5a'};
-const BIOME_N={ice:'Ice',tundra:'Tundra',forest:'Forest',desert:'Desert',jungle:'Jungle',plains:'Plains'};
 // Canada is the hardest place to invade
 const CANADA=()=>NAT.findIndex(n=>n.n==='Canada');
 const canadaLand=i=>{const c=CANADA();return c>=0&&T[i].c===c};
@@ -1874,7 +1870,7 @@ $('#mayor').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 // ================= v3.5: pass-and-play multiplayer + saves =================
 const isHuman=c=>c===(S&&S.me)||!!(S&&S.mp&&S.mp.list.includes(c));
 const mpLast=()=>{const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k<=S.mp.cur};
-const PF=['me','people','gold','usd','happy','focus','switches','goal','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn','tech','snap'];
+const PF=['me','people','gold','happy','focus','switches','war','reserve','calm','acted','idle','pUsed','myAlliance','left','pendingJoin','demand','pendDemand','petTurn','revoltTurn','peaceTry','keep','qi','sel','src','draft','tab','plan','arrows','goalDone','demanding','stale','encDone','base','qTurn','tech','snap'];
 function mpNext(){const L=S.mp.list;let k=S.mp.cur;do{k=(k+1)%L.length}while(S.mp.out.includes(k)&&k!==S.mp.cur);return k}
 const mpNextName=()=>{const k=mpNext();return `${pName(k)} (${nm(S.mp.list[k])})`};
 function mpSave(k){const o={};for(const f of PF)o[f]=S[f];S.mp.ps[k]=o}
@@ -1888,7 +1884,7 @@ function mpOut(ev){const k=S.mp.cur;S.mp.out.push(k);const left=S.mp.list.map((c
 // set up extra human players after start() made player 1
 function mpSetup(list){S.mp={list,cur:0,ps:[],out:[],names:(typeof mpNames!=='undefined'?mpNames.slice():[])};mpSave(0);
  for(let k=1;k<list.length;k++){const me=list[k];const o={};for(const f of PF)o[f]=S.mp.ps[0][f];
-  Object.assign(o,{me,people:0,gold:30,usd:0,happy:20,switches:3,war:new Set(),reserve:{inf:3},calm:0,acted:false,idle:0,pUsed:{},myAlliance:null,left:false,pendingJoin:null,demand:null,pendDemand:null,petTurn:null,revoltTurn:null,peaceTry:{},keep:new Set(),sel:null,src:null,draft:0,tab:'build',plan:false,arrows:[],goalDone:false,demanding:null,stale:new Set(),encDone:new Set()});
+  Object.assign(o,{me,people:0,gold:30,happy:20,switches:3,war:new Set(),reserve:{inf:3},calm:0,acted:false,idle:0,pUsed:{},myAlliance:null,left:false,pendingJoin:null,demand:null,pendDemand:null,petTurn:null,revoltTurn:null,peaceTry:{},keep:new Set(),sel:null,src:null,draft:0,tab:'build',plan:false,arrows:[],goalDone:false,demanding:null,stale:new Set(),encDone:new Set()});
   const mt=tOf(me);o.base=mt.reduce((s,i)=>s+T[i].a,0)/Math.max(1,mt.length);
   S.aiw=S.aiw.filter(([a,b])=>{if(a===me){o.war.add(b);return false}if(b===me){o.war.add(a);return false}return true});
   for(const c of list)if(c!==me&&S.mp.ps[0].war.has(me))o.war.add(list[0]);
@@ -1965,9 +1961,9 @@ function bigNation(){if(!S)return -1;const c=S.mp?S.mp.list.filter((x,j)=>!S.mp.
 // ---------- turn timer ----------
 function timerEl(){let el=$('#pptimer');if(!S||!S.mp||!S.mp.timer||!canPP()){if(el)el.remove();return null}
  if(!el){el=document.createElement('div');el.id='pptimer';el.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:30px;z-index:5;display:flex;gap:6px;align-items:center';const w=$('#mapwrap');if(!w)return null;w.appendChild(el);
-  el.onclick=e=>{if(!e.target.closest('[data-tbuy]'))return;if(S.gold+S.usd<TIMER_BUY||S.mp.tl==null)return;pay(TIMER_BUY);S.mp.tl+=60;refresh();drawTray();timerShow()}}return el}
+  el.onclick=e=>{if(!e.target.closest('[data-tbuy]'))return;if(S.gold<TIMER_BUY||S.mp.tl==null)return;pay(TIMER_BUY);S.mp.tl+=60;refresh();drawTray();timerShow()}}return el}
 function timerShow(){const el=timerEl();if(!el)return;const tl=S.mp.tl;if(tl==null){el.innerHTML='';return}
- el.innerHTML=`<span style="background:${tl<=10?'#ef4444':'#111c'};color:#fff;padding:3px 10px;border-radius:99px;font:700 13px Inter">⏱ ${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}</span><button data-tbuy style="padding:3px 8px;font-size:12px;border-radius:99px" ${S.gold+S.usd<TIMER_BUY?'disabled':''}>+60s (${TIMER_BUY})</button>`}
+ el.innerHTML=`<span style="background:${tl<=10?'#ef4444':'#111c'};color:#fff;padding:3px 10px;border-radius:99px;font:700 13px Inter">⏱ ${Math.floor(tl/60)}:${String(tl%60).padStart(2,'0')}</span><button data-tbuy style="padding:3px 8px;font-size:12px;border-radius:99px" ${S.gold<TIMER_BUY?'disabled':''}>+60s (${TIMER_BUY})</button>`}
 setInterval(()=>{try{if(!S||!S.mp||!S.mp.timer||S.over||!canPP()||S.mp.tl==null||$('#ppcover'))return;S.mp.tl--;if(S.mp.tl<=0){S.mp.tl=null;closeModal();S.sel=null;try{sheet()}catch(e){}hint("⏱ Time's up!");setTimeout(()=>{hint('');$('#endBtn').click()},400)}timerShow()}catch(e){}},1000);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#endBtn')&&S&&S.mp){S.mp.tl=null;timerShow()}},true);
 // ---------- peaceful subjects, threats, team gifts (tap a nation) ----------
@@ -1976,7 +1972,7 @@ const theirPow=o=>{const p=pst(o);if(p)return S.owner.reduce((s,x,i)=>x===o?s+S.
 const ratio=o=>myPow()/Math.max(1,theirPow(o));
 const TEAMS=['Red Team','Blue Team'];const teamOf=c=>{const b=blocOf(c);return TEAMS.includes(b)?b:null};
 function diploExtra(i){const o=S.owner[i];if(o<0||o===S.me)return '';S.dtry=S.dtry||{};let h='';
- if(allies(o,S.me)&&isHuman(o)&&teamOf(o)&&teamOf(o)===teamOf(S.me)){h+=`<div class="sub">👥 Teammate</div><div class="chips" style="margin-bottom:10px"><button data-tgold="${o}" ${S.gold+S.usd<10?'disabled':''}>Give 10 Gold</button><button data-ttroop="${o}" ${(S.reserve.inf||0)<1?'disabled':''}>Give ${Math.min(3,S.reserve.inf||0)||3} Infantry</button></div>`;return h}
+ if(allies(o,S.me)&&isHuman(o)&&teamOf(o)&&teamOf(o)===teamOf(S.me)){h+=`<div class="sub">👥 Teammate</div><div class="chips" style="margin-bottom:10px"><button data-tgold="${o}" ${S.gold<10?'disabled':''}>Give 10 Gold</button><button data-ttroop="${o}" ${(S.reserve.inf||0)<1?'disabled':''}>Give ${Math.min(3,S.reserve.inf||0)||3} Infantry</button></div>`;return h}
  if(allies(o,S.me)||isWar(S.me,o)||S.master[o]===S.me||S.master[S.me]===o)return '';
  const done=S.dtry[o]===S.turn,dis=done?'disabled':'';const p=napWith(S.me,o);const hum=isHuman(o);
  h+=`<div class="sub">🤝 Non-aggression pact</div>`+(p?`<p class="note">You promised not to attack each other until <b>${(S.year+(p.u-S.turn)/2).toFixed(1)}</b>.</p>`:`<div class="chips" style="margin-bottom:8px">${[1,2,5].map(y=>`<button data-nap="${y}" ${dis}>${y} year${y>1?'s':''}</button>`).join('')}</div>`);
@@ -2056,19 +2052,19 @@ const _nukeHTML=nukeHTML;nukeHTML=function(i){const h=_nukeHTML(i);if(!h||nukePa
 const _launch=launch;launch=function(t,k){if(!nukePath(t)){toast('No satellite path','Your missiles need a path of space satellites to find the target.');return}return _launch(t,k)};
 const _bombSat=bomb;bomb=function(t){if(satOn()&&!planesNear(t).n){toast('No satellite path','Your drones need a path of space satellites to find the target.');return}return _bombSat(t)};
 function satHTML(i){if(!satOn())return '';const o=S.owner[i];let h='';S.sats=S.sats||[];const over=S.sats.filter(x=>satCover(x).has(i));
- const mineOver=over.filter(x=>x.o===S.me),foes=over.filter(x=>x.o!==S.me&&isWar(S.me,x.o));
+ const foes=over.filter(x=>x.o!==S.me&&isWar(S.me,x.o));
  if(o===S.me){if(!foes.length)return over.length?`<p class="note">🛰 ${over.length} space satellite${over.length>1?'s':''} of other nations can see here.</p>`:'';
-  const live=foes.filter(satLive);return `<div class="sub">🛰 Enemy space satellites</div><p class="note">${foes.length} enemy satellite${foes.length>1?'s are':' is'} watching here (${foes.map(x=>esc(nm(x.o))).join(', ')}). ${live.length?'They show the enemy where to bomb and make computer attacks on you +3 stronger.':'All switched off right now.'}</p>${live.length?`<button data-jam="${i}" ${S.gold+S.usd<JAM_COST?'disabled':''} style="width:100%;margin-bottom:10px">🔌 Switch them off for ${JAM_TURNS} turns (${JAM_COST} Gold)</button>`:''}`}
+  const live=foes.filter(satLive);return `<div class="sub">🛰 Enemy space satellites</div><p class="note">${foes.length} enemy satellite${foes.length>1?'s are':' is'} watching here (${foes.map(x=>esc(nm(x.o))).join(', ')}). ${live.length?'They show the enemy where to bomb and make computer attacks on you +3 stronger.':'All switched off right now.'}</p>${live.length?`<button data-jam="${i}" ${S.gold<JAM_COST?'disabled':''} style="width:100%;margin-bottom:10px">🔌 Switch them off for ${JAM_TURNS} turns (${JAM_COST} Gold)</button>`:''}`}
  if(o<0)return '';const n=o;const have=S.sats.find(x=>x.o===S.me&&x.n===n);
  h+=`<div class="sub">🛰 Space satellite</div>`;
  if(have)h+=`<p class="note">Your space satellite is over ${esc(nm(n))}${satLive(have)?', lighting up its land and the land next to it.':` but it is <b>switched off</b> by the enemy until ${(S.year+(have.jam-S.turn)/2).toFixed(1)}.`}</p>`;
- else h+=`<button data-sat="${n}" ${S.gold+S.usd<SAT_COST?'disabled':''} style="width:100%;margin-bottom:6px">🛰 Launch a space satellite over ${esc(nm(n))} (${SAT_COST} Gold)</button><p class="note">It lights up ${esc(nm(n))} and the land next to it, so your Drones and missiles can find targets there.</p>`;
+ else h+=`<button data-sat="${n}" ${S.gold<SAT_COST?'disabled':''} style="width:100%;margin-bottom:6px">🛰 Launch a space satellite over ${esc(nm(n))} (${SAT_COST} Gold)</button><p class="note">It lights up ${esc(nm(n))} and the land next to it, so your Drones and missiles can find targets there.</p>`;
  const pl=_planesNear(i);if(pl.n&&!planesNear(i).n)h+=`<p class="note" style="color:#ffb3a3">Your Drones are close, but there's no satellite path to here.</p>`;return h}
 const _fshSat=foreignSheetHTML;foreignSheetHTML=function(i){return satHTML(i)+_fshSat(i)};
 const _laborSat=laborSheetHTML;laborSheetHTML=function(i){return _laborSat(i)+satHTML(i)};
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!S)return;const d=b.dataset;if(d.sat==null&&d.jam==null)return;e.stopPropagation();S.sats=S.sats||[];let msg;
- if(d.sat!=null){const n=+d.sat;if(S.gold+S.usd<SAT_COST)return;pay(SAT_COST);S.sats.push({o:S.me,n,jam:0});news(`🛰 You launched a space satellite over ${nm(n)}.`);msg=`🛰 Your space satellite is now over ${nm(n)}. Its land and the land next to it are lit up for your Drones and missiles.`}
- else{const i=+d.jam;if(S.gold+S.usd<JAM_COST)return;pay(JAM_COST);let n=0;for(const x of S.sats)if(x.o!==S.me&&isWar(S.me,x.o)&&satLive(x)&&satCover(x).has(i)){x.jam=S.turn+JAM_TURNS;n++;note(x.o,`🔌 ${nm(S.me)} switched off your space satellite over ${nm(x.n)}!`)}news(`🔌 You switched off ${n} enemy space satellite${n>1?'s':''}.`);msg=`🔌 You switched off ${n} enemy space satellite${n>1?'s':''} for ${JAM_TURNS} turns. They can't see where to bomb here.`}
+ if(d.sat!=null){const n=+d.sat;if(S.gold<SAT_COST)return;pay(SAT_COST);S.sats.push({o:S.me,n,jam:0});news(`🛰 You launched a space satellite over ${nm(n)}.`);msg=`🛰 Your space satellite is now over ${nm(n)}. Its land and the land next to it are lit up for your Drones and missiles.`}
+ else{const i=+d.jam;if(S.gold<JAM_COST)return;pay(JAM_COST);let n=0;for(const x of S.sats)if(x.o!==S.me&&isWar(S.me,x.o)&&satLive(x)&&satCover(x).has(i)){x.jam=S.turn+JAM_TURNS;n++;note(x.o,`🔌 ${nm(S.me)} switched off your space satellite over ${nm(x.n)}!`)}news(`🔌 You switched off ${n} enemy space satellite${n>1?'s':''}.`);msg=`🔌 You switched off ${n} enemy space satellite${n>1?'s':''} for ${JAM_TURNS} turns. They can't see where to bomb here.`}
  refresh();drawTray();sheet();paint();toast('Space satellites',msg)},true);
 function satDraw(){const vp=$('#vp');if(!vp)return;let g=document.getElementById('satG');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='satG';g.setAttribute('pointer-events','none');vp.appendChild(g)}
  if(!satOn()){g.innerHTML='';return}const r=typeof fxR==='function'?fxR():2;
@@ -2095,8 +2091,6 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');i
 const _collapseE=collapseTurn;collapseTurn=function(ev){_collapseE(ev);if(facRep){if(facRep.w.length)ev.push(`⚔️ Your War factories made ${facRep.w.length} unit${facRep.w.length>1?'s':''} for your Reserve.`)}facRep=null;
  // old saves: leftover minerals become Gold (4 each)
  if(S.minerals>0){const g=S.minerals*4;S.gold+=g;ev.push(`⛏ Minerals are gone from the game. Your ${S.minerals} minerals were sold for ${g} Gold.`);S.minerals=0}};
-function mineralsToGold(){if(S&&S.minerals>0){S.gold+=S.minerals*4;news(`⛏ Minerals are gone from the game. Your ${S.minerals} minerals were sold for ${S.minerals*4} Gold.`);S.minerals=0;refresh()}}
-setInterval(()=>{try{mineralsToGold()}catch(e){}},2000);
 
 // ================= end-of-turn NEWS REPORT (v3.31) =================
 const PAPER={ww1:'The Daily Dispatch',ww2:'The War Herald',cold:'The Cold War Bulletin',world:'Global News Network',real:'Global News Network'};
@@ -2132,13 +2126,13 @@ function newsReport(ev,b){const paper=PAPER[TH.key]||'Global News Network';const
  <h2 style="font:900 24px/1.1 Georgia,serif;margin:10px 0 4px;text-transform:uppercase;color:#1c1a17">${esc(head[0])}</h2><p style="font:italic 15px Georgia,serif;margin:0 0 6px;color:#4a443a">${esc(head[1])}</p>
  ${lead?`<p style="font-family:Georgia,serif;font-size:15px;line-height:1.4;margin:6px 0"><b>${esc(paper.split(' ').pop().toUpperCase())} —</b> ${esc(report(lead))}</p>`:''}
  ${sec('At home',home)}${sec('Around the world',world)}
- <div style="font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;border-bottom:2px solid currentColor;margin:12px 0 4px;opacity:.85">Markets</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font:13px Inter">${tk('Gold',b.g,S.gold)}${tk('People',b.p,S.people||0)}${tk('Infantry',b.i,S.reserve.inf||0)}${tk('Happy',b.h,S.happy)}${S.minerals?`<span>Minerals <b>${S.minerals}</b></span>`:''}</div></div>`}
+ <div style="font:700 12px Inter;letter-spacing:.12em;text-transform:uppercase;border-bottom:2px solid currentColor;margin:12px 0 4px;opacity:.85">Markets</div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font:13px Inter">${tk('Gold',b.g,S.gold)}${tk('People',b.p,S.people||0)}${tk('Infantry',b.i,S.reserve.inf||0)}${tk('Happy',b.h,S.happy)}</div></div>`}
 
 // ================= brainstorm changes (v3.32) =================
 // a small newspaper clipping for threats and crises
 function newsBox(h,sub,body){const paper=(typeof PAPER!=='undefined'&&PAPER[TH.key])||'Global News Network';return `<div style="background:#f6f1e3;color:#1c1a17;border-radius:10px;padding:10px 12px;box-shadow:inset 0 0 0 1px #d8cfb6"><div style="display:flex;justify-content:space-between;font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;border-bottom:2px solid #1c1a17;padding-bottom:4px"><span>📰 ${esc(paper)}</span><span style="color:#b91c1c">Breaking</span></div><h2 style="font:900 22px/1.1 Georgia,serif;margin:8px 0 2px;text-transform:uppercase;color:#1c1a17">${esc(h)}</h2><p style="font:italic 14px Georgia,serif;margin:0 0 6px;color:#4a443a">${esc(sub)}</p><p style="font:15px/1.4 Georgia,serif;margin:0">${esc(body)}</p></div>`}
 // one money: $ is folded into Gold
-const _refreshCh=refresh;refresh=function(){if(S&&S.usd){S.gold=Math.round(S.gold+S.usd);S.usd=0}return _refreshCh.apply(this,arguments)};
+const _refreshCh=refresh;refresh=function(){if(S&&!S._fixed){S._fixed=1;if(S.usd){S.gold=Math.round(S.gold+S.usd)}delete S.usd;delete S.goal;delete S.tleft;if(S.minerals>0){const g=S.minerals*4;S.gold+=g;news(`⛏ Minerals are gone from the game. Your ${S.minerals} minerals were sold for ${g} Gold.`)}delete S.minerals}return _refreshCh.apply(this,arguments)};
 // allies send troops when it suits them
 function allyHelp(f,ev){let help=0;const seen=new Set();for(let c=0;c<NN;c++){if(c===S.me||isHuman(c)||!allies(c,S.me)||seen.has(top(c))||!S.owner.includes(c))continue;seen.add(top(c));
   const nearF=S.owner.some((o,i)=>o===c&&T[i].nb.some(n=>S.owner[n]===f)),nearMe=S.owner.some((o,i)=>o===c&&T[i].nb.some(n=>S.owner[n]===S.me));const strong=(S.army[c]||0)>(S.army[top(f)]||0)*.4;
@@ -2248,7 +2242,7 @@ const _refreshG=refresh;refresh=function(){const r=_refreshG.apply(this,argument
 const _sheetG=sheet;sheet=function(){if(!(S&&S.god))return _sheetG.apply(this,arguments);godSheet()};
 function godStart(){if(typeof theater==='undefined')return;useTheater(theater);
  const neu=new Set(TH.neutral.map(nat));const cand=[];for(let c=0;c<NN;c++){if(neu.has(c))continue;const n=tOf(c).length;if(n)cand.push([n,c])}cand.sort((a,b)=>a[0]-b[0]);if(!cand.length)return;
- const me=cand[0][1];start(me,[me]);setMode('simple');S.god=1;S.goal=101;
+ const me=cand[0][1];start(me,[me]);setMode('simple');S.god=1;
  // the hidden watcher nation's land goes to a neighbour
  for(let i=0;i<N;i++)if(S.owner[i]===me){const nb=T[i].nb.map(n=>S.owner[n]).filter(o=>o>=0&&o!==me);S.owner[i]=nb.length?nb[0]:-1;S.units[i]=[];S.def[i]=Math.max(S.def[i]||0,3)}
  S.war=new Set();S.reserve={};closeModal();news('🌍 God mode: you control the whole world. Tap any land to change it.');refresh();paint();drawTray();
@@ -2318,19 +2312,20 @@ $('#zin').onclick=()=>glideZoom(1.25);$('#zout').onclick=()=>glideZoom(1/1.25);
 // ================= real-time version (v3.41): time moves by itself, like a live map =================
 let rtOn=false;
 const RT_SPEEDS=[[15,'🐢 Slow'],[9,'▶ Normal'],[5,'⏩ Fast']];
-const _modeHTMLR=modeHTML;modeHTML=function(){const h=_modeHTMLR();if(modeOnline||(typeof players!=='undefined'&&players>1))return h;
- return h.replace('<div style="display:flex;flex-direction:column;gap:10px">',`<button data-rt style="width:100%;margin-bottom:10px;text-align:left;padding:10px 14px;${rtOn?'outline:3px solid var(--gold);':''}"><b style="font-size:16px">${rtOn?'✅':'⬜'} ⏱ Real-time game</b><br><small style="opacity:.85">Time moves by itself. Place troops and attack while the clock runs. Every half year you get your money.</small></button><div style="display:flex;flex-direction:column;gap:10px">`)};
+const _modeHTMLR=modeHTML;modeHTML=function(){const h=_modeHTMLR();if(!modeOnline&&typeof players!=='undefined'&&players>1)return h;const txt=modeOnline?'One clock for everyone. Each player gets a short turn, and when the bar fills it is the next player\'s turn. Menus don\'t stop the clock. To pause, everyone has to agree.':'Time moves by itself. Place troops and attack while the clock runs. Every half year you get your money.';
+ return h.replace('<div style="display:flex;flex-direction:column;gap:10px">',`<button data-rt style="width:100%;margin-bottom:10px;text-align:left;padding:10px 14px;${rtOn?'outline:3px solid var(--gold);':''}"><b style="font-size:16px">${rtOn?'✅':'⬜'} ⏱ Real-time game</b><br><small style="opacity:.85">${txt}</small></button><div style="display:flex;flex-direction:column;gap:10px">`)};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.hasAttribute('data-rt')&&modeCb){e.stopPropagation();rtOn=!rtOn;showModal(modeHTML())}},true);
 const _setModeR=setMode;setMode=function(m){_setModeR.apply(this,arguments);if(rtOn&&S&&!S.mp&&!(typeof NET!=='undefined'&&NET)&&!S.god){S.rt={sp:1,left:RT_SPEEDS[1][0],on:true};news('⏱ Real-time game: time moves by itself.');rtBar()}};
 function rtSec(){return RT_SPEEDS[S.rt.sp][0]}
 function rtBar(){let b=$('#rtBar');if(!S||!S.rt||!$('#game').classList.contains('on')){if(b)b.remove();return}
  if(!b){b=document.createElement('div');b.id='rtBar';b.innerHTML=`<div class="rtTrack"><div class="rtFill"></div></div><button data-rtp></button><button data-rts></button>`;$('#mapwrap').appendChild(b)}
- b.querySelector('.rtFill').style.width=(100-S.rt.left/rtSec()*100)+'%';b.querySelector('[data-rtp]').textContent=S.rt.on?'⏸':'▶';b.querySelector('[data-rts]').textContent=RT_SPEEDS[S.rt.sp][1];
+ b.querySelector('.rtFill').style.width=(100-S.rt.left/rtSec()*100)+'%';b.querySelector('[data-rtp]').textContent=S.rt.net?(S.rt.on?`⏸${S.rt.votes&&S.rt.votes.length?' '+S.rt.votes.length+'/'+rtNeed():''}`:'▶'):S.rt.on?'⏸':'▶';b.querySelector('[data-rts]').textContent=RT_SPEEDS[S.rt.sp][1];
  const e=$('#endBtn');if(e&&e.textContent.indexOf('Skip')<0)e.textContent='Skip ahead ▸'}
-document.addEventListener('click',e=>{const b=e.target.closest('#rtBar button');if(!b||!S||!S.rt)return;e.stopPropagation();
+document.addEventListener('click',e=>{const b=e.target.closest('#rtBar button');if(!b||!S||!S.rt)return;e.stopPropagation();if(S.rt.net){rtNetClick(b);return}
  if(b.hasAttribute('data-rtp'))S.rt.on=!S.rt.on;else{S.rt.sp=(S.rt.sp+1)%RT_SPEEDS.length;S.rt.left=Math.min(S.rt.left,rtSec())}rtBar()},true);
 // the clock: pauses while a menu is open or the tab is hidden
 setInterval(()=>{try{if(!S||!S.rt||S.over||!$('#game').classList.contains('on')){rtBar();return}
+ if(S.rt.net){rtNetTick();rtBar();return}
  if(S.rt.on&&!$('#ovl').classList.contains('on')&&!document.hidden&&!$('#replay')&&!drag){S.rt.left-=.25;if(S.rt.left<=0){S.rt.left=rtSec();S.rt.auto=1;$('#endBtn').click();S.rt.auto=0}}rtBar()}catch(e){}},250);
 // instead of the newspaper: a small pop-up that doesn't stop the game
 function rtAfter(ev,before){S.rt.left=rtSec();const dg=S.gold-before.g;const lost=ev.filter(x=>/\b(you|your)\b/i.test(x)&&!/Gold/.test(x)).slice(0,2);
@@ -2351,21 +2346,16 @@ U.def.n='Trench';U.def.s='Trench';U.def.x='Digs in to defend (+1 when defending)
 const STYLES={
  push:['➡️','Push straight','Steady. No bonus, no risk.'],
  spear:['🔱','Spearhead','+2 against small or medium land, −1 against big land.'],
- encircle:['⭕','Encircle','+1 for each of your lands around it (up to +4).'],
- all:['✳️','All sides','+3 if 3 or more of your lands touch it, otherwise −1.'],
- random:['🎲','Random','Anything from −2 to +4.'],
- top:['⬇️','From the top','+2 if you attack from land to the north of it.'],
- cannae:['🌀','Cannae','Pull back, then surround them: +4 if they are stronger than you, otherwise +1.'],
+ encircle:['⭕','Encircle','Surround them: +1 for each of your lands around it (up to +4), and +1 more if they are stronger than you.'],
  fake:['🏃','Fake retreat','Run away, then ambush: 60% chance of +4, 40% chance of −2.'],
- pincer:['🦀','Pincer','+3 if your lands are on both its left and its right.'],
  night:['🌙','Night raid','+5, but a 35% chance they spot you (−3 instead).'],
  siege:['🏰','Siege','No bonus, but it always loses 2 defense, and if you fail your troops come home.']};
-const styleOf=()=>S&&STYLES[S.style]?S.style:'push';
+const OLDSTY={all:'encircle',pincer:'encircle',cannae:'encircle',random:'push',top:'push'};
+const styleOf=()=>{if(!S)return 'push';if(OLDSTY[S.style])S.style=OLDSTY[S.style];return STYLES[S.style]?S.style:'push'};
 const aroundMine=t=>T[t].nb.filter(n=>S.owner[n]===S.me);
 function styleBonus(k,s,t){const m=aroundMine(t);
- switch(k){case'spear':return sizeOf(t)==='Big'?-1:2;case'encircle':return Math.min(4,Math.max(0,m.length-1)+ (m.length>1?1:0));case'all':return m.length>=3?3:-1;
-  case'random':return ri(-2,4);case'top':return m.some(n=>T[n].y<T[t].y-2)?2:0;case'cannae':return guard(t)>=power(s)?4:1;
-  case'fake':return rnd()<.6?4:-2;case'pincer':return m.some(n=>T[n].x<T[t].x-2)&&m.some(n=>T[n].x>T[t].x+2)?3:0;case'night':return rnd()<.35?-3:5;default:return 0}}
+ switch(k){case'spear':return sizeOf(t)==='Big'?-1:2;case'encircle':return Math.min(4,Math.max(0,m.length-1)+(m.length>1?1:0))+(guard(t)>=power(s)?1:0);
+  case'fake':return rnd()<.6?4:-2;case'night':return rnd()<.35?-3:5;default:return 0}}
 let BONUS=0,BNOTE='';
 const _fightB=fight;fight=function(t,atk){const b=BONUS;BONUS=0;const r=_fightB(t,atk+b);r.bonus=(r.bonus||0)+b+(S.leader==='gen'?2:0);r.note=BNOTE;BNOTE='';return r};
 // ---------- history: real winners usually win (computer vs computer) ----------
@@ -2387,7 +2377,7 @@ const _attackB=attack;attack=function(s,t){let mine0=[],was=S.owner[t],defG=0,st
   if(st==='siege'&&!won){S.def[t]=Math.max(1,(S.def[t]||1)-2);if(mine(s))for(const k of mine0)if(used(s)<SLOTS[sizeOf(s)])S.units[s].push(k);else S.reserve[k]=(S.reserve[k]||0)+1;news(`🏰 Siege of ${T[t].n}: it lost 2 defense and your troops came home.`);refresh();paint()}
   else if(st==='siege'&&won){}
   const res=won?'w':S.stale.has(t)?'s':'l',isCap=was>=0&&NAT[was]&&NAT[was].cap===t;
-  if((S.bview||'battle')==='battle')provScene({att:S.me,def:was,units:mine0,defN:defG,res,place:T[t].n,t,s,style:st,cap:isCap});
+  if((S.bview||'battle')==='battle')provScene({att:S.me,def:was,units:mine0,defN:defG,res,place:T[t].n,t,s,style:st,cap:isCap,choose:k=>battleChoice(k,res,s,t,mine0,st)});
   else mapScene(s,t,st,res)}catch(e){}
  return r};
 // show the real total (style and trench bonus) in the result box
@@ -2435,11 +2425,8 @@ function battleScene(o){let d=$('#replay');if(d)d.remove();d=document.createElem
 function mapScene(s,t,st,res){const g=layer('bmapG');if(!g)return;const wx=wxKind(t),slow=wx==='snow'?1.7:wx==='rain'?1.35:1;const m=aroundMine(t);const k=Math.max(1,V.k);const sw=Math.max(.6,3/k);
  const arrow=(a,b,bend,col)=>{const x1=T[a].x,y1=T[a].y,x2=T[b].x,y2=T[b].y,mx=(x1+x2)/2+(y2-y1)*bend,my=(y1+y2)/2-(x2-x1)*bend;return `<path d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="${col||'#ff5a3c'}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${sw*3} ${sw*2}" class="bma" style="animation-duration:${.6*slow}s"/>`};
  let h='';const src=[s];
- if(st==='encircle'||st==='all'||st==='cannae')m.forEach((n,j)=>h+=arrow(n,t,(j%2?.35:-.35)));
- else if(st==='pincer'){const L=m.filter(n=>T[n].x<T[t].x),R=m.filter(n=>T[n].x>T[t].x);h+=arrow(L[0]??s,t,.3)+arrow(R[0]??s,t,-.3)}
- else if(st==='top'){const N=m.filter(n=>T[n].y<T[t].y);h+=arrow(N[0]??s,t,0)}
+ if(st==='encircle')m.forEach((n,j)=>h+=arrow(n,t,(j%2?.35:-.35)));
  else if(st==='fake'){h+=arrow(t,s,.2,'#ffd34d')+arrow(s,t,-.25)}
- else if(st==='random')m.slice(0,3).forEach(n=>h+=arrow(n,t,(rnd()-.5)*.8));
  else if(st==='night')h+=arrow(s,t,.15,'#8ea8ff');
  else if(st==='siege')m.forEach(n=>h+=arrow(n,t,0,'#c9a227'));
  else h+=arrow(s,t,0);
@@ -2496,32 +2483,41 @@ function colFor(c){if(c===S.me){const v=getComputedStyle(document.body).getPrope
 function frontFn(st,ar){// is local point (a along the attack, b across) taken at progress p?
  const ab=Math.abs;switch(st){
   case'spear':return(a,b,p)=>a<-1+2.5*p-1.3*ab(b);
-  case'encircle':case'all':case'siege':return(a,b,p)=>{const th=Math.atan2(ab(b),a);return th>Math.PI-p*Math.PI*1.05||a<-1+p*1.1||(p>.97&&st!=='siege')};
-  case'pincer':return(a,b,p)=>ab(b)>1.05-1.5*p||a<-1+p*.9||p>.97;
-  case'cannae':return(a,b,p)=>a<-.6-Math.min(p,.4)*.6+(p>.4?(p-.4)*4.2*Math.min(1,ab(b)*1.5):0)||p>.97;
+  case'encircle':case'siege':return(a,b,p)=>{const th=Math.atan2(ab(b),a);return th>Math.PI-p*Math.PI*1.05||a<-1+p*1.1||(p>.97&&st!=='siege')};
   case'fake':return(a,b,p)=>a<(p<.3?-.7-p*1.2:-1.06+(p-.3)*3.1);
-  case'random':return(a,b,p)=>a<-1+2.2*p+.35*Math.sin(b*7+ar);
   default:return(a,b,p)=>a<-1+2.1*p}}
+// ---------- battle choices (v3.44): send backup or retreat in the middle of the battle ----------
+function backupPool(){const out=[];for(const k of ['panzer','tank','shock','inf'])for(let n=0;n<(S.reserve[k]||0)&&out.length<3;n++)out.push(k);return out}
+function battleChoice(kind,res,s,t,mine0,st){let msg='',nr=res;
+ if(res==='w')msg=kind==='back'?'➕ Backup was not needed. It stayed in your Reserve.':'🏳 Too late to retreat: your troops already broke through!';
+ else if(kind==='retreat'){if(st==='siege')msg='🏳 Your siege troops were already coming home.';else{for(const k of mine0)if(mine(s)&&used(s)<SLOTS[sizeOf(s)])S.units[s].push(k);else S.reserve[k]=(S.reserve[k]||0)+1;msg=`🏳 You retreated in time. ${mine0.length} troops came home safe.`;news(`🏳 You pulled back from ${T[t].n}. Your troops came home.`)}}
+ else{const pool=backupPool();if(!pool.length)msg='➕ No troops in your Reserve to send!';else{let p=0;for(const k of pool){S.reserve[k]--;p+=U[k].p}
+  const r2=fight(t,p);nr=r2.res;if(nr==='w'){placeLeft(t,Math.min(1,r2.diff));try{setTimeout(()=>fxConquer(t),350)}catch(e){}try{giveUpCheck(r2.was)}catch(e){}}
+  msg=`➕ Backup arrived: ${pool.length} troops with ${p} power against ${r2.def} defense left. ${nr==='w'?'You took it!':nr==='s'?'A stalemate now.':'Still not enough.'}`;news(`➕ You sent backup to ${T[t].n}. ${nr==='w'?'It worked, you took it!':'It was not enough.'}`)}}
+ try{const m=$('#modal');if(m){const h=m.querySelector('h2');if(h)h.textContent={w:'Victory',s:'Stalemate',l:'Defeat'}[nr];const p=document.createElement('p');p.innerHTML=`<b>${msg}</b>`;(h||m).after(p)}refresh()}catch(e){}
+ return nr}
 function provScene(o){let d=$('#replay');if(d)d.remove();const t=o.t,s=o.s;if(t==null||!T[t])return battleScene(o);
  const era=ERA(),wx=wxKind(t),slow=wx==='snow'?1.55:wx==='rain'?1.25:1,st=o.style&&STYLES[o.style]?o.style:'push';
  // frame: the province's box, a bit bigger so neighbours show
  const P=$('#countries').children[t];let bb;try{bb=P.getBBox()}catch(e){return battleScene(o)}
  const R0=Math.max(bb.width,bb.height),pad=R0*.35,vb=[bb.x-pad,bb.y-pad,bb.width+pad*2,bb.height+pad*2];
  const C={x:bb.x+bb.width/2,y:bb.y+bb.height/2},R=R0/2;
- let ux,uy;if(st==='top'){ux=0;uy=1}else{const sx=s!=null&&T[s]?T[s].x:C.x-1,sy=s!=null&&T[s]?T[s].y:C.y;ux=C.x-sx;uy=C.y-sy;const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L}
+ let ux,uy;{const sx=s!=null&&T[s]?T[s].x:C.x-1,sy=s!=null&&T[s]?T[s].y:C.y;ux=C.x-sx;uy=C.y-sy;const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L}
  const vx=-uy,vy=ux,loc=(x,y)=>{const dx=(x-C.x)/R,dy=(y-C.y)/R;return [dx*ux+dy*uy,dx*vx+dy*vy]},glob=(a,b)=>[C.x+(a*ux+b*vx)*R,C.y+(a*uy+b*vy)*R];
  const cs=R0/16,cells=[];for(let y=bb.y;y<bb.y+bb.height;y+=cs)for(let x=bb.x;x<bb.x+bb.width;x+=cs){const [a,b]=loc(x+cs/2,y+cs/2);cells.push({x,y,a,b})}
- const cA=colFor(o.att),cD=colFor(o.def),front=frontFn(st,Math.random()*6);
+ const cA=colFor(o.att),cD=colFor(o.def),front=frontFn(st);
  const nb=(T[t].nb||[]).map(n=>`<path d="${T[n].d}" fill="${colFor(S.owner[n])}" opacity=".45" stroke="#000" stroke-width="${R0/140}"/>`).join('');
  const sw=R0/120,k=R0/300;
  // divisions
  let A=o.units.slice(0,7);if(!A.length)A=['inf'];if(era==='ww1')A=A.map((u,j)=>j%2?'inf':'shock');
- const lanes=A.map((u,j)=>A.length===1?0:-.8+1.6*j/(A.length-1));
  const inside=cells.filter(c=>{try{const q=P.ownerSVGElement.createSVGPoint();q.x=c.x+cs/2;q.y=c.y+cs/2;return P.isPointInFill(q)}catch(e){return true}});const IN=inside.length>4?inside:cells;
+ // lanes: spread across the part of the province your divisions enter from, so none start deep inside
+ const entry=IN.slice().sort((x,y)=>x.a-y.a).slice(0,Math.max(3,Math.ceil(IN.length*.35))).map(c=>c.b).sort((x,y)=>x-y);
+ const lanes=A.map((u,j)=>entry[Math.min(entry.length-1,Math.floor((A.length===1?.5:(j+.5)/A.length)*entry.length))]);
  const bands=lanes.map(b=>{let L=IN.filter(c=>Math.abs(c.b-b)<.12);if(L.length<2)L=IN.slice().sort((x,y)=>Math.abs(x.b-b)-Math.abs(y.b-b)).slice(0,8);return L.sort((x,y)=>x.a-y.a)});
  const nD=Math.max(2,Math.min(6,Math.ceil((o.defN||2)/2)));const back=IN.filter(c=>c.a>-.1).sort((x,y)=>x.b-y.b);const dpos=Array.from({length:nD},(_,j)=>{const c=back.length?back[Math.floor((j+.5)/nD*back.length)]:IN[j%IN.length];return [c.a,c.b]});
  const ctr=(u,col,lab)=>`<g class="pc"><rect x="${-17*k}" y="${-11*k}" width="${34*k}" height="${22*k}" fill="${col}" stroke="#000" stroke-width="${2*k}"/><rect x="${-11*k}" y="${-6.5*k}" width="${22*k}" height="${13*k}" fill="none" stroke="#fff" stroke-width="${1.5*k}"/><path d="M${-11*k} ${-6.5*k}L${11*k} ${6.5*k}M${11*k} ${-6.5*k}L${-11*k} ${6.5*k}" stroke="#fff" stroke-width="${1.5*k}"/><text y="${21*k}" font-size="${10*k}" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="${2.5*k}" paint-order="stroke" font-weight="700">${lab}</text></g>`;
- const res=o.res,pEnd=res==='w'?1:res==='s'?.5:.45;
+ let res=o.res,pEnd=res==='w'?1:res==='s'?.5:.45;const pE=r=>r==='w'?1:r==='s'?.5:.45;
  d=document.createElement('div');d.id='replay';d.className=`prov era-${era}${wx?' wx-'+wx:''}`;
  const flakes=wx?Array.from({length:50},()=>`<i class="bf" style="left:${Math.random()*100}%;animation-delay:${-Math.random()*2}s"></i>`).join(''):'';
  const nDr=era==='ww2'||era==='cold'?3:era==='now'?7:0;const drones=Array.from({length:nDr},(_,j)=>`<span class="bdr" style="--j:${j};top:${22+(j%4)*8}%">${era==='ww2'?DRONE_PLANE:era==='cold'&&j%2?DRONE_PLANE:QUAD}</span>`).join('');
@@ -2530,15 +2526,22 @@ function provScene(o){let d=$('#replay');if(d)d.remove();const t=o.t,s=o.s;if(t=
  <g clip-path="url(#pclip)"><rect x="${bb.x}" y="${bb.y}" width="${bb.width}" height="${bb.height}" fill="${cD}"/><g id="pcells">${cells.map((c,j)=>`<rect x="${c.x}" y="${c.y}" width="${cs*1.02}" height="${cs*1.02}" fill="${cD}" stroke="rgba(0,0,0,.18)" stroke-width="${sw/2}"/>`).join('')}</g></g>
  <path d="${T[t].d}" fill="none" stroke="#000" stroke-width="${sw*2.2}"/><g id="pplan"></g><g id="pdefs">${dpos.map(()=>ctr('def',cD,'Trench')).join('')}</g><g id="patts">${A.map(u=>ctr(u,cA,U[u]?U[u].s:'')).join('')}</g><g id="pfx"></g></svg>
  ${drones}${flakes}<div class="pflag">${o.att>=0?flagIcon(res==='w'?o.att:o.def,56):''}</div><div class="bend"></div>
- <button class="rpSkip">Skip ▸</button><label class="rpNo"><input type="checkbox"> Show the map changing instead</label>`;
+ ${o.choose?`<div class="pchoice"><button data-pc="back">➕ Send backup<small>${backupPool().length?backupPool().length+' from your Reserve':'Reserve is empty'}</small></button><button data-pc="retreat">🏳 Retreat<small>save your troops</small></button><div class="pcbar"><i></i></div></div>`:''}<button class="rpSkip">Skip ▸</button><label class="rpNo"><input type="checkbox"> Show the map changing instead</label>`;
  document.body.appendChild(d);
  const rects=[...d.querySelectorAll('#pcells rect')],atts=[...d.querySelectorAll('#patts .pc')],defs=[...d.querySelectorAll('#pdefs .pc')],plan=d.querySelector('#pplan'),fx=d.querySelector('#pfx');
  // the plan: dashed arrows along each lane
  plan.innerHTML=lanes.map(b=>{let h='';for(let q=0;q<=1.001;q+=.1){const p=q*Math.min(1,pEnd+.1);let a=-1.15;for(let aa=1.2;aa>=-1.2;aa-=.05)if(front(aa,b,p)){a=aa;break}const [x,y]=glob(a,b);h+=(q?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)}return `<path d="${h}" fill="none" stroke="#ffd34d" stroke-width="${sw*1.6}" stroke-dasharray="${sw*4} ${sw*3}"/>`}).join('');
- const D0=performance.now(),PLAN=900*slow,MOVE=2600*slow,END=1300;let done=false;
- const tick=now=>{if(done||!d.isConnected)return;const e=now-D0;
+ let D0=performance.now(),PLAN=900*slow,MOVE=2600*slow,END=1300,done=false,ask=o.choose?0:2,askT=0,hold=0;const pcEl=d.querySelector('.pchoice');
+ const pick=k=>{if(ask!==1)return;ask=2;pcEl.classList.remove('on');const was=res;res=o.choose(k);if(res!==was){d._base=.4*pE(was);pEnd=pE(res)}en2(k)};
+ const en2=k=>{const f=d.querySelector('.bsty');if(f)f.textContent+=k==='back'?' · ➕ Backup sent':' · 🏳 Retreat'};
+ if(pcEl)pcEl.addEventListener('click',e=>{const b=e.target.closest('[data-pc]');if(b){e.stopPropagation();pick(b.dataset.pc)}});
+ const tick=now=>{if(done||!d.isConnected)return;
+  if(ask===0&&now-D0>PLAN+MOVE*.4){ask=1;askT=now;pcEl.classList.add('on')}
+  if(ask===1){hold=now-askT;pcEl.querySelector('.pcbar i').style.width=Math.max(0,100-hold/28)+'%';if(hold>2800){ask=2;pcEl.classList.remove('on')}requestAnimationFrame(tick);return}
+  if(askT&&!d._shift){d._shift=1;D0+=now-askT}
+  const e=now-D0;
   let p=e<PLAN?0:Math.min(1,(e-PLAN)/MOVE);plan.style.opacity=e<PLAN?1:Math.max(0,1-(e-PLAN)/400);
-  let pp=p*pEnd;if(res==='l'&&p>.7)pp=pEnd-(p-.7)/.3*(pEnd-.12);
+  let pp=d._base!=null&&p>.4?d._base+(p-.4)/.6*(pEnd-d._base):p*pEnd;if(res==='l'&&p>.7)pp=pEnd-(p-.7)/.3*(pEnd-.12);
   for(let j=0;j<rects.length;j++){const c=cells[j];const f=front(c.a,c.b,pp)&&pp>0?cA:cD;if(rects[j]._f!==f){rects[j]._f=f;rects[j].setAttribute('fill',f)}}
   lanes.forEach((b,j)=>{const L=bands[j];let c=null;for(const q of L)if(pp>0&&front(q.a,q.b,pp))c=q;let a,bb;if(c){a=c.a;bb=c.b}else{a=L[0].a-.18;bb=L[0].b}const [x,y]=glob(a,bb);atts[j].setAttribute('transform',`translate(${x} ${y})`);atts[j].style.opacity=res==='l'&&p>.8&&j%2?'.3':'1'});
   dpos.forEach(([a,b],j)=>{const [x,y]=glob(a,b);const gone=front(a,b,pp)&&pp>0;defs[j].setAttribute('transform',`translate(${x} ${y})`);defs[j].style.opacity=gone?'0':'1'});
@@ -2555,7 +2558,12 @@ function provScene(o){let d=$('#replay');if(d)d.remove();const t=o.t,s=o.s;if(t=
 #replay.prov .bend{top:30%;animation:none;opacity:0;transition:opacity .3s,transform .3s;transform:scale(1.6)}#replay.prov .bend.on{opacity:1;transform:none}
 #replay.prov .bdr{animation-duration:2.6s;animation-delay:calc(var(--j)*.2s + .3s)}
 .pboom{animation:pBoom .45s ease-out forwards}@keyframes pBoom{from{opacity:1}to{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(2)}}
-#replay.prov .pc{transition:opacity .35s}`;document.head.appendChild(st)})();
+#replay.prov .pc{transition:opacity .35s}
+#replay.prov .pchoice{position:absolute;left:5%;right:5%;bottom:15%;display:flex;flex-wrap:wrap;gap:10px;opacity:0;pointer-events:none;transform:translateY(20px);transition:all .25s;z-index:3}
+#replay.prov .pchoice.on{opacity:1;pointer-events:auto;transform:none}
+#replay.prov .pchoice button{flex:1;min-height:58px;font:700 17px Inter,sans-serif;border-radius:14px;border:2px solid #fff;background:#1d4ed8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#replay.prov .pchoice button[data-pc=retreat]{background:#b91c1c}#replay.prov .pchoice small{font-weight:500;font-size:12px;opacity:.85}
+#replay.prov .pcbar{flex-basis:100%;height:5px;background:#fff3;border-radius:9px;overflow:hidden}#replay.prov .pcbar i{display:block;height:100%;width:100%;background:#ffd34d}`;document.head.appendChild(st)})();
 
 // ================= sea provinces (v3.33) =================
 const SEAS=[{"n":"Arctic Ocean","d":"M292.2 -50.0L388.6 -50.0L381.9 46.7L363.4 55.2L291.1 2.2Z","x":342.5,"y":-9.2,"nb":[8,5,13,26],"co":[14,13,235]},{"n":"Arctic Ocean 2","d":"M916.0 -50.0L990.6 -50.0L984.8 -1.4L947.6 16.2L918.1 -0.7Z","x":952.9,"y":-22.1,"nb":[9,14,20,23],"co":[]},{"n":"Arctic Ocean 3","d":"M470.9 -50.0L569.6 -50.0L573.3 -7.2L532.8 39.2L478.3 21.4Z","x":521.9,"y":-12.9,"nb":[5,7,15,10],"co":[]},{"n":"Arctic Ocean 4","d":"M97.4 -50.0L191.6 -50.0L191.6 7.9L129.0 41.9L102.6 25.9Z","x":143,"y":-11.3,"nb":[11,8,16,21],"co":[]},{"n":"Arctic Ocean 5","d":"M766.7 -50.0L844.7 -50.0L845.1 4.8L807.4 26.3L765.1 -7.4Z","x":808.3,"y":-18.5,"nb":[12,9,22,17],"co":[]},{"n":"Arctic Ocean 6","d":"M388.6 -50.0L470.9 -50.0L478.3 21.4L432.2 59.6L381.9 46.7Z","x":428.6,"y":-3.3,"nb":[0,2,10],"co":[236,235,237,14,13]},{"n":"Arctic Ocean 7","d":"M-60.0 -50.0L18.0 -50.0L16.7 30.3L-60.0 42.4Z","x":-23,"y":-6.8,"nb":[11,33],"co":[]},{"n":"Arctic Ocean 8","d":"M569.6 -50.0L672.8 -50.0L672.9 -19.2L628.1 24.2L573.3 -7.2Z","x":622.9,"y":-21.6,"nb":[2,12,19,15],"co":[]},{"n":"Arctic Ocean 9","d":"M191.6 -50.0L292.2 -50.0L291.1 2.2L238.1 46.8L191.6 7.9Z","x":240.3,"y":-11.3,"nb":[3,0,13,16],"co":[]},{"n":"Arctic Ocean 10","d":"M844.7 -50.0L916.0 -50.0L918.1 -0.7L879.3 22.7L845.1 4.8Z","x":881.6,"y":-19,"nb":[4,1,20,17],"co":[]},{"n":"North Sea","d":"M432.2 59.6L478.3 21.4L532.8 39.2L555.1 103.7L504.6 140.4L455.0 116.4Z","x":493.3,"y":74.9,"nb":[5,2,15,26,18,31],"co":[237,236,233,230,231,232,563,820,564,229,592,591,584,840,228,227,839,326,609,226,582,593,225,590,336,583,334,815,224,221,222,603,594,599,558,559,557,552,340,223,598,809,553,602,343,814,345,560,302,817,561,601,470,661,344,726,818,664,554,405,659,201,556,555,812,701,189,447,703,724,419,301,706,468,811,450,816,709,438,448,117,562,819,122,379,121,123]},{"n":"Arctic Ocean 11","d":"M18.0 -50.0L97.4 -50.0L102.6 25.9L39.8 48.9L16.7 30.3Z","x":57.5,"y":-5.5,"nb":[6,3,21,33],"co":[]},{"n":"Arctic Ocean 12","d":"M672.8 -50.0L766.7 -50.0L765.1 -7.4L719.6 24.3L672.9 -19.2Z","x":722.9,"y":-21.7,"nb":[7,4,19,22],"co":[]},{"n":"Hudson Bay","d":"M291.1 2.2L363.4 55.2L324.3 124.2L287.6 141.9L245.1 142.1L241.6 136.7L238.1 46.8Z","x":295.7,"y":54.6,"nb":[8,0,16,26],"co":[14,13,12,235,11,10,9,15]},{"n":"Arctic Ocean 13","d":"M990.6 -50.0L1050.0 -50.0L1050.0 27.8L1023.5 29.3L984.8 -1.4Z","x":1020.7,"y":-14.1,"nb":[1,23,27],"co":[]},{"n":"Open Ocean","d":"M555.1 103.7L532.8 39.2L573.3 -7.2L628.1 24.2L641.2 118.8Z","x":585.9,"y":42.9,"nb":[2,7,19,10,18],"co":[141,140,233,232,178,177,176,168,840,583,584,159,171,590,170]},{"n":"North Pacific","d":"M140.9 97.5L129.0 41.9L191.6 7.9L238.1 46.8L241.6 136.7Z","x":181.3,"y":59.1,"nb":[3,8,21,13,34],"co":[13,12,17,16,9,8]},{"n":"Open Ocean 2","d":"M796.5 105.9L807.4 26.3L845.1 4.8L879.3 22.7L884.6 68.8L858.4 98.1Z","x":846.3,"y":48.4,"nb":[4,9,20,22,25],"co":[191,182,173,172,155,154]},{"n":"Mediterranean Sea","d":"M505.3 234.0L504.6 140.4L555.1 103.7L641.2 118.8L673.1 143.9L571.7 268.3Z","x":563.4,"y":171.4,"nb":[15,10,31,49],"co":[655,839,582,583,399,654,398,599,397,342,341,598,158,344,601,375,631,661,636,380,377,634,379,63,616,115,359,676,932,137,62,675,142,429,650,112,290,685,428,163,430,394,164,151,550,292,289,545,802,544,287,140,136,805,548,543,686,109,370,412,413,113,114,381,804,822,821,372,459,124,125,549,547,420,925,669,565,119,427,672,678,677,421,319,715,928,423,144,566,577,320,807,800,806,422,679,564,551,673,416,321,418,414,568,579,419,671,322,578,184,444,188,440,64,185,442,415,682,425,424,681,674,426,904,649,393,330,587,183,331,905,648,434,441,914,178,658,913,657,177,656,433,909,653,652,908,651,912,934,646,903,910,647,386,898,642,641,131,130]},{"n":"Open Ocean 3","d":"M641.2 118.8L628.1 24.2L672.9 -19.2L719.6 24.3L711.1 144.8L673.1 143.9Z","x":673.8,"y":30.8,"nb":[12,7,15,22],"co":[170,169,141,140,210,209,186,201,208,190,178,203]},{"n":"North Pacific 2","d":"M918.1 -0.7L947.6 16.2L950.5 65.8L939.1 75.6L884.6 68.8L879.3 22.7Z","x":917.2,"y":40.2,"nb":[9,1,23,17,28,25],"co":[]},{"n":"North Pacific 3","d":"M102.6 25.9L129.0 41.9L140.9 97.5L96.3 131.5L39.1 107.1L39.8 48.9Z","x":88.3,"y":79,"nb":[11,3,16,33,34,47],"co":[]},{"n":"Open Ocean 4","d":"M765.1 -7.4L807.4 26.3L796.5 105.9L737.2 156.2L711.1 144.8L719.6 24.3Z","x":763.9,"y":37.1,"nb":[12,4,19,17],"co":[170,191,169]},{"n":"North Pacific 4","d":"M950.5 65.8L947.6 16.2L984.8 -1.4L1023.5 29.3L989.6 71.6Z","x":980.6,"y":36.5,"nb":[14,1,20,27,28],"co":[]},{"n":"Sea of Japan","d":"M737.2 156.2L796.5 105.9L858.4 98.1L904.6 149.8L901.9 162.7L838.7 196.4L746.1 169.6L743.6 167.5Z","x":859,"y":149.2,"nb":[25,30,36,40],"co":[173,172,160,159,155,154,192,191,187,186,848,592,591,500,584,553,244,849,593,770,852,850,513,755,169,595,594,509,597,525,775,518,253,605,862,519,245,598,128,607,863,352,606,867,351,359,261,864,511,256,879,599,364,875,603,512,623,878,616,872,617,229,246,367,768,889,882,625,505,502,514,257,885,258,893]},{"n":"North Pacific 5","d":"M904.6 149.8L858.4 98.1L884.6 68.8L939.1 75.6L940.8 128.0Z","x":909.2,"y":104.5,"nb":[20,17,28,24,30],"co":[154,155,173]},{"n":"North Atlantic","d":"M324.3 124.2L363.4 55.2L381.9 46.7L432.2 59.6L455.0 116.4L399.5 161.0Z","x":398.7,"y":112.9,"nb":[0,13,10,31,35],"co":[235,234,14,13,237,236,238,10,11,12]},{"n":"North Pacific 6","d":"M1050.0 27.8L1050.0 114.6L1010.7 110.4L989.6 71.6L1023.5 29.3Z","x":1025.8,"y":72.8,"nb":[14,23,28,29],"co":[]},{"n":"North Pacific 7","d":"M940.8 128.0L939.1 75.6L950.5 65.8L989.6 71.6L1010.7 110.4L978.3 142.0Z","x":970.9,"y":102.5,"nb":[23,20,27,25,29,30],"co":[]},{"n":"North Pacific 8","d":"M1050.0 114.6L1050.0 184.0L988.3 184.7L978.3 142.0L1010.7 110.4Z","x":1017.7,"y":150.4,"nb":[27,28,30,37],"co":[]},{"n":"North Pacific 9","d":"M901.9 162.7L904.6 149.8L940.8 128.0L978.3 142.0L988.3 184.7L979.1 197.4L931.0 205.6Z","x":946.7,"y":166.9,"nb":[25,28,29,24,36,37,32],"co":[]},{"n":"North Atlantic 2","d":"M410.1 212.1L399.5 161.0L455.0 116.4L504.6 140.4L505.3 234.0L478.0 241.8Z","x":446.3,"y":172.2,"nb":[10,26,35,18,41],"co":[726,213,469,725,559,816,819,119,375,118,117,116,373,371,114,115,720,464,721,465,718,456,712,455,461,199,717,711,723,457,467,713,466,716,460,459,443,187,442,186,650,906,649,907,651,397]},{"n":"North Pacific 10","d":"M918.5 233.5L931.0 205.6L979.1 197.4L996.1 251.9L962.5 285.6L952.3 283.9Z","x":958.6,"y":237,"nb":[30,37,36,44,39,58],"co":[]},{"n":"North Pacific 11","d":"M-60.0 110.2L-60.0 42.4L16.7 30.3L39.8 48.9L39.1 107.1L14.6 125.2Z","x":-9.5,"y":77.8,"nb":[6,11,21,47,38],"co":[]},{"n":"North Pacific 12","d":"M96.3 131.5L140.9 97.5L241.6 136.7L245.1 142.1L224.1 184.2L141.7 206.9L101.0 179.7Z","x":144.7,"y":153.1,"nb":[16,21,47,45,48],"co":[9,8,56,55,50,49,22,21,248]},{"n":"North Atlantic 3","d":"M287.6 141.9L324.3 124.2L399.5 161.0L410.1 212.1L351.3 246.4Z","x":361,"y":189.9,"nb":[26,31,43,41],"co":[10,11,12,32,37,36,24,23,26]},{"n":"North Pacific 13","d":"M838.7 196.4L901.9 162.7L931.0 205.6L918.5 233.5L873.2 245.3Z","x":889.2,"y":205.9,"nb":[24,30,40,32,44],"co":[602,859,603,871,613,869,612,618,620,619,372,886,877,635,893]},{"n":"North Pacific 14","d":"M1050.0 184.0L1050.0 257.4L996.1 251.9L979.1 197.4L988.3 184.7Z","x":1018.4,"y":218.2,"nb":[29,30,32,39],"co":[]},{"n":"North Pacific 15","d":"M-60.0 208.5L-60.0 110.2L14.6 125.2L12.4 193.4Z","x":-26,"y":159.5,"nb":[33,47,42],"co":[]},{"n":"North Pacific 16","d":"M1050.0 257.4L1050.0 323.3L986.4 325.8L962.5 285.6L996.1 251.9Z","x":1011.2,"y":289.3,"nb":[37,32,58,50],"co":[]},{"n":"South China Sea","d":"M746.1 169.6L838.7 196.4L873.2 245.3L863.8 274.2L799.9 295.0L798.3 294.2Z","x":830.8,"y":247.1,"nb":[24,36,44,46,52,55],"co":[256,511,768,776,519,435,757,894,788,537,790,281,540,401,445,278,499,798,530,502,538,796,758,536,795,539,793,504,760,472,491,498,764,508,217,220,823,567,566,477,221,478,236,240,496,229,223,480,479,224,481,825,225,568,226,482,201,569,486,483,488,490,238,824,239,233,495,234,310,835,311,578,580,581,579,836,74,75]},{"n":"North Atlantic 4","d":"M327.9 315.9L351.3 246.4L410.1 212.1L478.0 241.8L433.5 312.7L341.9 331.6Z","x":405.4,"y":265.8,"nb":[35,31,43,63,69],"co":[397,140,141,394,138,137,149,154,411,155,410,108,109,366,365,110,114,371,115,278,21,22,286,29,283,26,289,32,279,23,35,36,292]},{"n":"North Pacific 17","d":"M-60.0 273.1L-60.0 208.5L12.4 193.4L40.0 215.5L44.1 258.4L28.4 280.6Z","x":-9.2,"y":239.9,"nb":[38,47,45,53,56],"co":[]},{"n":"Caribbean Sea","d":"M224.1 184.2L245.1 142.1L287.6 141.9L351.3 246.4L327.9 315.9L327.5 315.8L234.1 239.8Z","x":296.6,"y":229.1,"nb":[35,41,51],"co":[25,26,43,42,51,50,28,36,41,19,27,53,54,35,214,13,14,270,386,130,129,271,272,15,16,250,265,135,134,136,269,12,145,128,8,385,127,360,103,357,100,101,99,356,102,358,343,87,86,361,104,344,105,98,329,75,362,930,73,355,82,674,92,350,123,354,80,107,97,364,70,365,108,336,109,79]},{"n":"North Pacific 18","d":"M863.8 274.2L873.2 245.3L918.5 233.5L952.3 283.9L898.8 317.0Z","x":906.5,"y":271.9,"nb":[36,32,40,52,58],"co":[76,75,74,70,69]},{"n":"North Pacific 19","d":"M44.1 258.4L40.0 215.5L101.0 179.7L141.7 206.9L123.6 273.4Z","x":93,"y":230.2,"nb":[34,47,48,42,53],"co":[28,29]},{"n":"Indian Ocean","d":"M695.9 295.3L743.6 167.5L746.1 169.6L798.3 294.2L737.9 333.8L712.2 328.2Z","x":741.9,"y":284.3,"nb":[40,49,55,54,64],"co":[564,308,307,559,299,556,301,208,464,207,278,290,463,535,279,206,297,534,287,561,305,277,458,304,202,200,203,291,548,461,497,205,204,753,292,828,73,571,827,72,832,578,834,575,576,577,318,833,831,572,569,826,315,313,74]},{"n":"North Pacific 20","d":"M12.4 193.4L14.6 125.2L39.1 107.1L96.3 131.5L101.0 179.7L40.0 215.5Z","x":52.9,"y":162.1,"nb":[33,21,38,34,45,42],"co":[]},{"n":"North Pacific 21","d":"M123.6 273.4L141.7 206.9L224.1 184.2L234.1 239.8L184.0 302.5L137.1 298.0Z","x":171.9,"y":251.6,"nb":[34,45,51,53,59],"co":[248,268,11,249,266,9,261,8,247,202,3,260,256,263]},{"n":"Arabian Sea","d":"M571.7 268.3L673.1 143.9L711.1 144.8L737.2 156.2L743.6 167.5L695.9 295.3L575.5 279.3Z","x":668.3,"y":256.8,"nb":[18,46,54],"co":[583,326,451,582,195,645,901,644,325,584,327,328,193,455,196,449,450,194,192,585,428,568,311,567,312,424,199,655,305,543,286,898,287,131,642,541,285,128,899,127,643,284,124,847,591,590,897,646,640,641,547,290,665,291,123,292,921,922,666]},{"n":"South Pacific","d":"M1050.0 323.3L1050.0 396.2L990.0 399.5L970.3 364.1L986.4 325.8Z","x":1013.9,"y":360.2,"nb":[39,58,65,66],"co":[]},{"n":"South Pacific 2","d":"M184.0 302.5L234.1 239.8L327.5 315.8L219.3 357.9Z","x":236.3,"y":303.1,"nb":[48,43,59,57],"co":[6,263,7,252,103,171,107,102,359,101,355,99,98,97,354,79,336,80,351,334,345,88,89,382,126,64,65,321,59,58,316,51,304,47,48,309]},{"n":"Indian Ocean 2","d":"M799.9 295.0L863.8 274.2L898.8 317.0L890.8 365.7L873.4 384.7L840.6 375.8Z","x":853,"y":315.6,"nb":[40,44,55,58],"co":[824,78,77,76,75,74,71,72,240,73,70,69,409,748,411,747,491,492,752,490,496,495]},{"n":"South Pacific 3","d":"M34.8 331.6L28.4 280.6L44.1 258.4L123.6 273.4L137.1 298.0L108.9 347.3Z","x":79.3,"y":302.5,"nb":[42,45,48,56,59,74],"co":[]},{"n":"Indian Ocean 3","d":"M575.5 279.3L695.9 295.3L712.2 328.2L673.2 371.8L573.1 331.3Z","x":659.2,"y":325.2,"nb":[49,46,64,68],"co":[124,123,125,126,74,3,2,1,167,424,168,437,181,180,179,435,178]},{"n":"Indian Ocean 4","d":"M771.0 403.0L737.9 333.8L798.3 294.2L799.9 295.0L840.6 375.8L775.2 403.8Z","x":784.9,"y":349.9,"nb":[46,40,52,64,75,78],"co":[73,74,71,70,72,496,752,495]},{"n":"South Pacific 4","d":"M-60.0 347.8L-60.0 273.1L28.4 280.6L34.8 331.6L16.9 354.4Z","x":-15.6,"y":314.4,"nb":[42,53,74,61],"co":[]},{"n":"South Atlantic","d":"M210.0 385.0L219.3 357.9L327.5 315.8L327.9 315.9L341.9 331.6L345.9 363.9L309.9 438.5L286.0 445.0Z","x":268.9,"y":386.8,"nb":[51,59,62,87],"co":[309,52,56,313,53,57,49,306,50,319,67,324,104,116,115,103,102,105,106,108,107,117,112,114,109,110]},{"n":"Coral Sea","d":"M890.8 365.7L898.8 317.0L952.3 283.9L962.5 285.6L986.4 325.8L970.3 364.1Z","x":942.6,"y":330.2,"nb":[32,44,39,50,52,65],"co":[70,69,728,472,411,471,492,748,456,200,199,491,727]},{"n":"South Pacific 5","d":"M108.9 347.3L137.1 298.0L184.0 302.5L219.3 357.9L210.0 385.0L192.1 397.3L118.4 383.4Z","x":162.5,"y":350.1,"nb":[53,48,51,74,57,70,62],"co":[]},{"n":"South Atlantic 2","d":"M460.6 403.6L476.0 365.8L568.1 340.7L571.0 401.4L550.1 434.3L490.6 442.3Z","x":510.8,"y":401.3,"nb":[63,69,76,81,84],"co":[429,0,166,137,393,136,391,392,135,244,139,241,245]},{"n":"South Pacific 6","d":"M-60.0 428.1L-60.0 347.8L16.9 354.4L25.8 417.5Z","x":-22,"y":388.3,"nb":[56,74,80],"co":[]},{"n":"South Pacific 7","d":"M181.0 473.3L192.1 397.3L210.0 385.0L286.0 445.0L255.9 481.5L190.3 483.0Z","x":225.5,"y":441.9,"nb":[59,57,70,87,90,82],"co":[]},{"n":"South Atlantic 3","d":"M433.5 312.7L478.0 241.8L505.3 234.0L571.7 268.3L575.5 279.3L573.1 331.3L568.1 340.7L476.0 365.8Z","x":487.9,"y":317.6,"nb":[41,69,60],"co":[413,410,156,157,142,143,145,144,401,155,412,151,408,407,146,409,153,403,152,147,406,149,150,162,418,161,417,160,416,171,170,427,172,428,173,429,0]},{"n":"Indian Ocean 5","d":"M678.8 405.8L673.2 371.8L712.2 328.2L737.9 333.8L771.0 403.0L726.5 427.5Z","x":721,"y":380.6,"nb":[54,46,55,68,78,72],"co":[]},{"n":"Tasman Sea","d":"M873.4 384.7L890.8 365.7L970.3 364.1L990.0 399.5L975.1 429.4L926.3 440.6L876.1 394.3Z","x":944,"y":399.1,"nb":[58,50,66,67,71],"co":[471,727,748,470,492,745,489,488,746,737,481,480,729,479,743,487,476,730,474,733,477,485,478,734,741,744,735,742,486,736,731,475]},{"n":"Tasman Sea 2","d":"M1050.0 396.2L1050.0 481.9L1004.1 478.2L975.1 429.4L990.0 399.5Z","x":1018.1,"y":435.9,"nb":[50,65,71,88],"co":[]},{"n":"Indian Ocean 6","d":"M841.7 475.9L876.1 394.3L926.3 440.6L920.9 486.3L877.4 508.7Z","x":886.3,"y":461.6,"nb":[65,75,71,91,83],"co":[489,745,492,751,495,749,750,494,744,488,230,739,483,482]},{"n":"Indian Ocean 7","d":"M571.0 401.4L568.1 340.7L573.1 331.3L673.2 371.8L678.8 405.8L641.8 441.5Z","x":630.8,"y":395.5,"nb":[54,64,81,72],"co":[168,424,435,179,167,178,425,169,436,180,423,242,166,243,245]},{"n":"South Atlantic 4","d":"M345.9 363.9L341.9 331.6L433.5 312.7L476.0 365.8L460.6 403.6L416.6 413.7Z","x":426.3,"y":366.9,"nb":[41,63,60,73,76],"co":[288,31,276,19,0,24,25,281,34,291,297,40,41,35,33]},{"n":"South Pacific 8","d":"M118.7 473.6L101.6 409.4L118.4 383.4L192.1 397.3L181.0 473.3Z","x":147.4,"y":430.4,"nb":[59,74,62,77,90],"co":[]},{"n":"Tasman Sea 3","d":"M965.3 516.2L920.9 486.3L926.3 440.6L975.1 429.4L1004.1 478.2Z","x":960.4,"y":470.2,"nb":[65,66,67,88,83],"co":[731,479,481,482,738]},{"n":"Indian Ocean 8","d":"M642.5 475.1L641.8 441.5L678.8 405.8L726.5 427.5L724.2 483.1L699.8 501.9Z","x":687.5,"y":454.1,"nb":[64,68,78,81,94,86],"co":[239]},{"n":"South Atlantic 5","d":"M309.9 438.5L345.9 363.9L416.6 413.7L404.5 478.9L346.8 481.1Z","x":375.8,"y":438.6,"nb":[69,76,87,79],"co":[39,296,295,38,37,274,28,80,17,79,92,93,95,96,109,102,100,101,215,107,214,111,97]},{"n":"South Pacific 9","d":"M25.8 417.5L16.9 354.4L34.8 331.6L108.9 347.3L118.4 383.4L101.6 409.4L26.5 418.2Z","x":63.7,"y":376.3,"nb":[53,56,59,61,70,77,80],"co":[]},{"n":"Indian Ocean 9","d":"M775.2 403.8L840.6 375.8L873.4 384.7L876.1 394.3L841.7 475.9L806.0 480.2Z","x":820.9,"y":434,"nb":[55,78,67,91],"co":[496,495,752,749,238,493,492,237]},{"n":"South Atlantic 6","d":"M424.1 497.7L404.5 478.9L416.6 413.7L460.6 403.6L490.6 442.3L476.8 483.9Z","x":445.7,"y":451.6,"nb":[69,60,73,84,79,92],"co":[]},{"n":"South Pacific 10","d":"M31.8 482.6L26.5 418.2L101.6 409.4L118.7 473.6L103.8 490.7Z","x":72.3,"y":450.5,"nb":[74,70,80,90,85],"co":[732]},{"n":"Indian Ocean 10","d":"M724.2 483.1L726.5 427.5L771.0 403.0L775.2 403.8L806.0 480.2L785.8 501.4Z","x":763.2,"y":457.3,"nb":[55,64,75,72,91,86],"co":[]},{"n":"Southern Ocean","d":"M419.7 560.0L329.1 560.0L346.8 481.1L404.5 478.9L424.1 497.7Z","x":378.9,"y":521.3,"nb":[73,76,87,92],"co":[]},{"n":"South Pacific 11","d":"M-60.0 487.0L-60.0 428.1L25.8 417.5L26.5 418.2L31.8 482.6L21.2 495.1Z","x":-13.4,"y":457.4,"nb":[61,74,77,85,93],"co":[]},{"n":"Indian Ocean 11","d":"M564.1 485.3L550.1 434.3L571.0 401.4L641.8 441.5L642.5 475.1L609.8 503.5Z","x":596.7,"y":455.8,"nb":[68,60,84,72,94,89],"co":[245]},{"n":"Southern Ocean 2","d":"M276.0 560.0L184.5 560.0L190.3 483.0L255.9 481.5Z","x":227.3,"y":522.5,"nb":[62,87,90],"co":[]},{"n":"Southern Ocean 3","d":"M968.6 560.0L873.2 560.0L877.4 508.7L920.9 486.3L965.3 516.2Z","x":920.9,"y":528.9,"nb":[67,71,91,88],"co":[]},{"n":"South Atlantic 7","d":"M476.8 483.9L490.6 442.3L550.1 434.3L564.1 485.3L516.5 527.3Z","x":521,"y":476.5,"nb":[60,81,76,92,89],"co":[]},{"n":"Southern Ocean 4","d":"M109.1 560.0L23.0 560.0L21.2 495.1L31.8 482.6L103.8 490.7Z","x":64.2,"y":523,"nb":[77,80,90,93],"co":[]},{"n":"Southern Ocean 5","d":"M788.9 560.0L697.8 560.0L699.8 501.9L724.2 483.1L785.8 501.4Z","x":742.8,"y":526.1,"nb":[72,78,94,91],"co":[]},{"n":"Southern Ocean 6","d":"M329.1 560.0L276.0 560.0L255.9 481.5L286.0 445.0L309.9 438.5L346.8 481.1Z","x":300.6,"y":503.7,"nb":[57,73,62,82,79],"co":[102,112,106]},{"n":"Southern Ocean 7","d":"M1050.0 481.9L1050.0 560.0L968.6 560.0L965.3 516.2L1004.1 478.2Z","x":1011.1,"y":522.1,"nb":[71,66,83],"co":[]},{"n":"Southern Ocean 8","d":"M613.7 560.0L515.9 560.0L516.5 527.3L564.1 485.3L609.8 503.5Z","x":567.4,"y":529.2,"nb":[84,81,94,92],"co":[]},{"n":"Southern Ocean 9","d":"M184.5 560.0L109.1 560.0L103.8 490.7L118.7 473.6L181.0 473.3L190.3 483.0Z","x":147.8,"y":516.5,"nb":[70,77,62,82,85],"co":[]},{"n":"Southern Ocean 10","d":"M873.2 560.0L788.9 560.0L785.8 501.4L806.0 480.2L841.7 475.9L877.4 508.7Z","x":831.2,"y":521.5,"nb":[75,67,78,86,83],"co":[]},{"n":"Southern Ocean 11","d":"M515.9 560.0L419.7 560.0L424.1 497.7L476.8 483.9L516.5 527.3Z","x":465.6,"y":527.3,"nb":[76,84,79,89],"co":[]},{"n":"Southern Ocean 12","d":"M23.0 560.0L-60.0 560.0L-60.0 487.0L21.2 495.1Z","x":-20.2,"y":525.2,"nb":[80,85],"co":[]},{"n":"Southern Ocean 13","d":"M697.8 560.0L613.7 560.0L609.8 503.5L642.5 475.1L699.8 501.9Z","x":655.2,"y":523.1,"nb":[81,72,86,89],"co":[]}];
@@ -2653,7 +2661,8 @@ function hostData(c,m){const R=NET.room;if(m.t==='ping'){netSend(c,{t:'pong'});r
   if(back){const j=R.players.indexOf(back);back.id=c.peer;back.conn=c;NET.conns=NET.conns.filter(x=>x!==c&&x.peer!==c.peer);NET.conns.push(c);clearTimeout((NET.awayT||{})[j]);if(S&&S.netAway)delete S.netAway[j];netSend(c,{t:'you',idx:j});news(`Player ${j+1} (${nm(back.nat)}) is back!`);sendState();netTurnUI();return}
   if(R.started||R.players.length>=4){netSend(c,{t:'full',started:R.started});return}if(!R.players.some(p=>p.id===c.peer)){R.players.push({nat:null,id:c.peer,tok:m.tok||null,who:cleanWho(m.who)});NET.conns.push(c)}netSend(c,{t:'you',idx:R.players.findIndex(p=>p.id===c.peer)});lobbyPush();return}
  if(m.t==='pick'){const p=R.players.find(p=>p.id===c.peer);if(p&&p.nat==null&&!R.players.some(q=>q.nat===m.nat))p.nat=m.nat;lobbyPush();return}
- if(m.t==='state'){netAll(m,c);applyState(m);return}}
+ if(m.t==='state'){netAll(m,c);applyState(m);return}
+ if(m.t==='rtv'){const j=R.players.findIndex(p=>p.id===c.peer);if(j>=0)rtVote(j,m.go);return}}
 function hostLeft(c){if(!NET)return;const R=NET.room;const j=R.players.findIndex(p=>p.id===c.peer);NET.conns=NET.conns.filter(x=>x!==c);if(j<0)return;if(R.players[j].conn&&R.players[j].conn!==c)return;
  if(!R.started){R.players.splice(j,1);lobbyPush();return}
  if(!S||!S.mp||S.mp.out.includes(j))return;if(S.netAway&&S.netAway[j])return;
@@ -2674,7 +2683,7 @@ async function onJoin(id){try{await loadPJ()}catch(e){onlineMenu("Couldn't load 
  bindGuest(c)}
 function guestData(m){if(!NET)return;NET.seen=Date.now();if(m.t==='pong')return;
  if(m.t==='full'){onlineMenu(m.started?'That game already started.':'That room is full.');try{NET.peer.destroy()}catch(_){}NET=null;return}
- if(m.t==='you'){NET.idx=m.idx}if(m.t==='lobby'){NET.room=m.room;if(!m.room.started)lobby()}if(m.t==='state')applyState(m)}
+ if(m.t==='you'){NET.idx=m.idx}if(m.t==='lobby'){NET.room=m.room;if(!m.room.started)lobby()}if(m.t==='state')applyState(m);if(m.t==='rt')rtNetMsg(m)}
 function bindGuest(c){c.on('data',guestData);c.on('close',()=>{if(NET&&!NET.host&&NET.conns[0]===c)guestLost()})}
 function guestLost(){if(!NET||NET.host||NET.retrying)return;NET.retrying=Date.now();lostBar();retryJoin()}
 function lostBar(){if(!NET||!NET.retrying){$('#lostbar')&&$('#lostbar').remove();return}const left=Math.max(0,Math.ceil((GRACE-(Date.now()-NET.retrying))/1000));let el=$('#lostbar');if(!el){el=document.createElement('div');el.id='lostbar';el.style.cssText='position:fixed;left:10px;right:10px;top:10px;z-index:50;background:#3a1a10;border:1px solid var(--hot);color:#fff;padding:10px 12px;border-radius:12px;font:600 15px Inter;text-align:center';document.body.appendChild(el)}el.textContent=`Connection lost. Reconnecting… (${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} left)`}
@@ -2713,6 +2722,22 @@ $('#ovl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
 $('#onlineBtn').onclick=()=>onlineMenu();
 drawSetup();
 window.__net=()=>NET;
+
+// ================= real-time with friends (v3.44): one shared clock, short turns, pause only if everyone agrees =================
+const _onStartR=onStart;onStart=function(){_onStartR.apply(this,arguments);try{if(rtOn&&S&&S.mp){S.rt={sp:1,left:RT_SPEEDS[1][0],on:true,net:1,votes:[]};news('⏱ Real-time game: one clock for everyone.');sendState();rtBar()}}catch(e){}};
+function rtNeed(){if(!S||!S.mp)return 1;return S.mp.list.filter((c,j)=>!S.mp.out.includes(j)&&!(S.netAway&&S.netAway[j])).length}
+function rtNetTick(){if(!S.rt.on||$('#replay')||S.over)return;S.rt.left=Math.max(0,S.rt.left-.25);
+ if(S.rt.left<=0&&myTurn()&&!S.rt.busy){S.rt.busy=1;try{if($('#ovl').classList.contains('on'))closeModal();if(typeof closeSheet==='function')closeSheet();S.rt.auto=1;$('#endBtn').click();S.rt.auto=0}catch(e){}S.rt.busy=0}}
+function rtNetClick(b){if(b.hasAttribute('data-rtp')){if(NET.host)rtVote(NET.idx,!S.rt.on);else netSend(NET.conns[0],{t:'rtv',go:!S.rt.on})}
+ else if(NET.host){S.rt.sp=(S.rt.sp+1)%RT_SPEEDS.length;S.rt.left=Math.min(S.rt.left,rtSec());rtPush()}else rtPop('Only the host can change the speed.');rtBar()}
+function rtVote(j,go){if(!S||!S.rt)return;S.rt.votes=S.rt.votes||[];
+ if(go){S.rt.on=true;S.rt.votes=[];rtPush(`▶ Player ${j+1} started the clock again.`);return}
+ if(!S.rt.votes.includes(j))S.rt.votes.push(j);
+ if(S.rt.votes.length>=rtNeed()){S.rt.on=false;S.rt.votes=[];rtPush('⏸ Everyone agreed. The game is paused.')}else rtPush(`⏸ Player ${j+1} wants to pause (${S.rt.votes.length}/${rtNeed()}). Tap ⏸ to agree.`)}
+function rtPush(msg){netAll({t:'rt',on:S.rt.on,votes:S.rt.votes,sp:S.rt.sp,msg:msg||''});if(msg)rtPop(msg);rtBar()}
+function rtNetMsg(m){if(!S||!S.rt)return;S.rt.on=!!m.on;S.rt.votes=Array.isArray(m.votes)?m.votes.map(x=>x|0):[];S.rt.sp=Math.max(0,Math.min(RT_SPEEDS.length-1,m.sp|0));S.rt.left=Math.min(S.rt.left,rtSec());if(m.msg)rtPop(String(m.msg).replace(/[<>]/g,'').slice(0,120));rtBar()}
+// after the money pop-up, hand the turn to the next player
+const _rtAfterN=rtAfter;rtAfter=function(){_rtAfterN.apply(this,arguments);try{if(S.mp&&NET&&S.rt&&S.rt.net&&!S.over){S.rt.votes=[];onlinePass()}}catch(e){}};
 
 // ================= player chat, only when both players agree (v3.34) =================
 // nothing is saved; typed chat only in private (code) rooms, quick messages everywhere
@@ -2768,7 +2793,7 @@ const HOW=[
  ['🌍 Buildings in other nations',`<p>Tap another nation's land to build there: <b>Factory</b>, <b>City</b>, <b>Propaganda Post</b> or <b>Military Base</b>. They have to say yes.</p><p>Every building makes them <b>7% more dependent</b> on you each turn:</p><div class="log"><p>20% They make fewer deals with others</p><p>30% They pay you 10% of their money</p><p>50% They become your satellite</p><p>70% They pay for your petitions</p><p>90% They become your puppet</p><p>100% They give you all their money and get half your flag</p></div><p class="note">A City abroad lets you invade from inside and train spies.</p>`],
  ['⚓ Trade routes',`<p>Build a <b>Port</b> (Shop, 15, by the sea). Tap another nation's coast land and press <b>Ask for a trade route</b>.</p><p>If they say yes, <b>you both get 3 Gold every turn</b>.</p><p>Each Port runs one route. A <b>sea storm</b> stops it for a turn, and <b>war</b> ends it.</p>`],
  ['🔬 Technology',`<p>At the bottom of the Shop. Pay once, and it's ready in <b>2 turns</b>. One at a time.</p><div class="log"><p>❄️ <b>Snow gear</b> (20): winter doesn't hurt your attacks</p><p>🏭 <b>Better Factories</b> (25): +50% Gold from Factories and Ports</p><p>⛈️ <b>Storm ships</b> (20): Battleships attack in storms</p></div>`],
- ['🚢 Blockades',`<p>You can blockade <b>any</b> nation by the sea, even one you're not at war with (like Britain blockading Norway). It costs you <b>3 Happy a turn</b> if you're at war with them and <b>5 Happy a turn</b> if you're not. Blockaded nations can't trade or sell minerals. Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
+ ['🚢 Blockades',`<p>You can blockade <b>any</b> nation by the sea, even one you're not at war with (like Britain blockading Norway). It costs you <b>3 Happy a turn</b> if you're at war with them and <b>5 Happy a turn</b> if you're not. Blockaded nations can't trade. Tap their coast land and press <b>Start a blockade</b>. Each blockade needs 1 <b>Battleship</b> on your land.</p><div class="log"><p>Their Ports and trade routes make nothing</p><p>Every coast land they have gets 1 weaker each turn</p><p>You grab 2 Gold of their cargo each turn</p></div><p>A sea storm pushes your ships back for a turn. Peace ends it.</p><p class="note">Enemies can blockade you too! Having a Battleship gives you a 50% chance each turn to break it.</p>`],
  ['👥 Pass and play',`<p>Play with up to <b>8 people on one device</b>. Tap how many players at the start, type each name, and everyone picks a nation.</p><p>When you end your turn, a <b>pass the device</b> screen hides the game until the next player taps their name. Then they see what they lost or won since their last turn and who is winning.</p><p class="note">The world moves on after everyone has played.</p>`],
  ['🤝 Pacts, threats and deals',`<p>Tap another nation's land (when you're at peace) to:</p><div class="log"><p>🤝 <b>Non-aggression pact</b>: pick 1, 2 or 5 years. Neither of you can attack without breaking it. Breaking it costs <b>−5 Happy</b> and everyone finds out.</p><p>😠 <b>Threaten</b>: demand a land next to yours. If they're scared, they hand it over. If not, they might declare war!</p><p>👑 <b>Make them your satellite, vassal or puppet</b> without a war. Works better if your army is much bigger.</p><p>🏳 <b>Become their satellite, vassal or puppet</b> to get protection.</p></div>`],
  ['🎮 Pass and play extras',`<p>When you pick 2 or more players you can turn on:</p><div class="log"><p>⏱ <b>60-second turns</b>. When time runs out your turn ends. Pay <b>500 Gold</b> for 60 more seconds.</p><p>👥 <b>2 teams</b>: Red (players 1, 3, 5, 7) vs Blue (2, 4, 6, 8). Everyone starts at peace: wars only start when someone declares one. Teammates can give each other Gold and Infantry by tapping their land. Leave your team and you become a satellite of the other team, then a vassal, then a puppet.</p><p>🤫 <b>Secret orders</b>: your attacks don't happen right away. After everyone has played, all attacks happen at once, and everyone sees what happened.</p></div>`],
@@ -2797,7 +2822,7 @@ howBtn();
 try{if(!localStorage.getItem('wgHow')&&!localStorage.getItem(SAVEKEY))setTimeout(()=>{if(!$('#ovl').classList.contains('on')&&$('#setup').classList.contains('on'))showHow(0)},600)}catch(e){}
 
 // ================= learning help: tutorial, tips, what's new, NEW dots, ❓ help, hold hints, short guide (v3.35) =================
-const WG_VER=3.43;
+const WG_VER=3.44;
 const LS={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const fresh0=!LS.g('wgHow')&&!LS.g(SAVEKEY);// brand new player on this device
 if(!LS.g('wgFirst'))LS.s('wgFirst',fresh0?String(WG_VER):'3');
@@ -2873,7 +2898,8 @@ function tipBtn(){if($('#tipBtn')||!$('#zoom'))return;const b=document.createEle
 tipBtn();
 
 // ---------- 5 + 6. what's new and NEW dots ----------
-const WHATS=[[3.43,['🗺 Battles now zoom into the real province: watch your divisions move and the land change color']],
+const WHATS=[[3.44,['➕ Send backup or 🏳 retreat in the middle of a battle','⏱ Real-time game online with friends: one clock for everyone','⚔️ 6 army styles now (Cannae, Pincer and All sides joined Encircle)','🧹 Old code cleaned up']],
+ [3.43,['🗺 Battles now zoom into the real province: watch your divisions move and the land change color']],
  [3.42,['⚔️ 11 army styles (Spearhead, Encircle, Cannae, Pincer, Siege and more)','🎬 A battle scene for every attack, different in each era','🗺 Or watch the map change instead','🪖 Defenders are now Trenches, and they help attacks','🌨 Snow and rain slow battles down','📜 History: real winners usually win','🏛 Capitals get battles too']],
  [3.41,['⏱ Real-time game: time moves by itself (pick it with the modes)']],
  [3.40,['Smoother zooming']],
@@ -2885,7 +2911,7 @@ const WHATS=[[3.43,['🗺 Battles now zoom into the real province: watch your di
  [3.33,['🌊 The sea is now provinces: send Battleships out to sea','Attacks only send the troops they need','Nations give up after losing most of their land']],
  [3.32,['Threats look like news','Unhappy people make fewer troops','Smarter computer nations','Gold and $ are now just Gold']],
  [3.31,['📰 End of turn is a newspaper']],
- [3.30,['🏭 Factories make troops or minerals, not Gold','Sell minerals in the Shop','Blockade any nation','Spies are gone']],
+ [3.30,['Blockade any nation','Spies are gone']],
  [3.29,['🛰 Space satellites (Complex mode)']],
  [3.27,['Pass and play: pacts, crown, secret goals, timer, teams, secret orders']]];
 const DOTS={godBtn:3.38,focusBtn:3.36,tipBtn:3.35,logBtn:3.31,shopBtn:3.30,warBtn:3.27,onlineBtn:3.34};
